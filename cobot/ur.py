@@ -1,14 +1,25 @@
 import math
 import socket
+import struct
 from dataclasses import dataclass
 from threading import Lock
 
-from .config import CobotConfig
-from .exceptions import (
-    CobotConnectionError,
-    CobotNotConnectedError,
-    InvalidPoseError,
-)
+try:
+    from .config import CobotConfig
+    from .exceptions import (
+        CobotConnectionError,
+        CobotError,
+        CobotNotConnectedError,
+        InvalidPoseError,
+    )
+except ImportError:  # pragma: no cover - fallback dla bezpośredniego uruchamiania pliku
+    from config import CobotConfig
+    from exceptions import (
+        CobotConnectionError,
+        CobotError,
+        CobotNotConnectedError,
+        InvalidPoseError,
+    )
 
 
 @dataclass(frozen=True)
@@ -82,6 +93,10 @@ class URRobot:
     def port(self):
         return self.config.script_port
 
+    @property
+    def rtde_port(self):
+        return self.config.rtde_port
+
     def connect(self):
         """
         Łączy się z robotem przez Ethernet.
@@ -120,7 +135,7 @@ class URRobot:
             return
 
         try:
-            self.stop()
+            self.stop_linear()
         except CobotError:
             pass
 
@@ -216,6 +231,97 @@ class URRobot:
             f"a={acceleration}, "
             f"v={velocity})"
         )
+
+    def get_actual_tcp_pose(self):
+        """
+        Odczytuje aktualny TCP przez standardowy interfejs RTDE.
+
+        Port URScript (30002) jest jednokierunkowy dla tego klienta:
+        wysłany ``get_actual_tcp_pose()`` nie zwraca wartości do Pythona.
+        RTDE udostępnia tę samą wartość jako ``actual_TCP_pose``.
+        """
+
+        try:
+            with socket.create_connection(
+                (self.config.ip, self.config.rtde_port),
+                timeout=self.config.timeout,
+            ) as rtde:
+                self._rtde_request_protocol_v2(rtde)
+                recipe_id = self._rtde_setup_outputs(rtde)
+                self._rtde_start(rtde)
+
+                while True:
+                    packet_type, payload = self._read_rtde_packet(rtde)
+                    if packet_type == b"D":
+                        if not payload or payload[0] != recipe_id:
+                            continue
+                        values = struct.unpack(">6d", payload[1:49])
+                        return Pose(*values)
+                    if packet_type in (b"F", b"U"):
+                        raise CobotConnectionError(
+                            "Robot odrzucił odczyt pozycji przez RTDE."
+                        )
+        except (OSError, struct.error) as error:
+            raise CobotConnectionError(
+                f"Nie można odczytać pozycji TCP przez RTDE: {error}"
+            ) from error
+
+    @staticmethod
+    def _rtde_packet(command, payload=b""):
+        size = 3 + len(payload)
+        return struct.pack(">H", size) + command + payload
+
+    def _rtde_request_protocol_v2(self, rtde):
+        rtde.sendall(self._rtde_packet(b"\x56", b"\x00\x02"))
+        packet_type, payload = self._read_rtde_packet(rtde)
+        if packet_type != b"V" or payload != b"\x00\x02":
+            raise CobotConnectionError(
+                "Robot nie potwierdził protokołu RTDE v2."
+            )
+
+    def _rtde_setup_outputs(self, rtde):
+        payload = struct.pack(">d", 10.0) + b"actual_TCP_pose"
+        rtde.sendall(self._rtde_packet(b"\x4F", payload))
+        packet_type, response = self._read_rtde_packet(rtde)
+        if packet_type != b"T" or len(response) < 2:
+            raise CobotConnectionError(
+                "Robot nie zaakceptował wyjścia actual_TCP_pose RTDE."
+            )
+        if b"VECTOR6D" not in response[1:]:
+            raise CobotConnectionError(
+                "RTDE zwróciło niezgodny typ actual_TCP_pose."
+            )
+        return response[0]
+
+    def _rtde_start(self, rtde):
+        rtde.sendall(self._rtde_packet(b"\x53"))
+        packet_type, _ = self._read_rtde_packet(rtde)
+        if packet_type != b"S":
+            raise CobotConnectionError(
+                "Robot nie uruchomił strumienia danych RTDE."
+            )
+
+    @staticmethod
+    def _read_rtde_packet(rtde):
+        header = URRobot._recv_exact(rtde, 3)
+        size = struct.unpack(">H", header[:2])[0]
+        if size < 3:
+            raise CobotConnectionError("Niepoprawny pakiet RTDE.")
+        return header[2:3], URRobot._recv_exact(rtde, size - 3)
+
+    @staticmethod
+    def _recv_exact(sock, size):
+        chunks = []
+        remaining = size
+        while remaining:
+            chunk = sock.recv(remaining)
+            if not chunk:
+                raise CobotConnectionError(
+                    "Połączenie RTDE zostało zamknięte."
+                )
+            chunks.append(chunk)
+            remaining -= len(chunk)
+        return b"".join(chunks)
 
     def move_relative_base(
         self,
@@ -318,6 +424,29 @@ class URRobot:
             f"t={duration})"
         )
 
+    def speedj(
+        self,
+        joints,
+        acceleration=1.0,
+        duration=0.2,
+    ):
+        """
+        Ruch stawowy z określoną prędkością kątową.
+
+        joints:
+            Sześć wartości prędkości stawów w rad/s.
+        """
+
+        self._validate_six_values(joints, "joints")
+
+        values = ", ".join(str(value) for value in joints)
+
+        self.send_program(
+            f"speedj([{values}], "
+            f"a={acceleration}, "
+            f"t={duration})"
+        )
+
     def stop_linear(self):
         """
         Zatrzymuje ruch liniowy TCP.
@@ -326,13 +455,21 @@ class URRobot:
         if self.is_connected():
             self.send_program("stopl(2.0)")
 
+    def stopj(self, acceleration=1.5):
+        """
+        Zatrzymuje ruch stawowy.
+        """
+
+        if self.is_connected():
+            self.send_program(f"stopj({acceleration})")
+
     def stop(self):
         """
         Zatrzymuje robota.
         """
 
         if self.is_connected():
-            self.stop_linear()
+            self.stopj()
 
     def _require_connection(self):
         if not self.is_connected():

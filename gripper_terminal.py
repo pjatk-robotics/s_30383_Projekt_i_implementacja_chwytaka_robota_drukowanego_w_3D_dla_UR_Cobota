@@ -67,8 +67,8 @@ def validate_command(cmd):
 def main():
     global running
 
-    #port = 'COM3'
-    port = find_port()
+    port = 'COM9'
+    #port = find_port()
     if not port:
         print("Nie znaleziono portu Bluetooth.")
         print("Dostępne porty:")

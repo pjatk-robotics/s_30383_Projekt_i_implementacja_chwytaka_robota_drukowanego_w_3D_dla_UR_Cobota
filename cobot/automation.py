@@ -1,0 +1,127 @@
+import json
+import math
+from pathlib import Path
+
+from .ur import Pose
+
+
+class PositionStore:
+    def __init__(self, path):
+        self.path = Path(path)
+
+    def load(self):
+        if not self.path.exists():
+            return {}
+        with self.path.open("r", encoding="utf-8") as file:
+            data = json.load(file)
+        return {
+            name: Pose(**pose)
+            for name, pose in data.items()
+            if name in ("pickup_base", "dropoff_base")
+        }
+
+    def save(self, name, pose):
+        positions = {}
+        if self.path.exists():
+            positions = self.load()
+        positions[name] = pose
+        serializable = {
+            key: {
+                "x": value.x,
+                "y": value.y,
+                "z": value.z,
+                "rx": value.rx,
+                "ry": value.ry,
+                "rz": value.rz,
+            }
+            for key, value in positions.items()
+        }
+        with self.path.open("w", encoding="utf-8") as file:
+            json.dump(serializable, file, indent=2)
+            file.write("\n")
+
+
+class TowerBuilder:
+    def __init__(
+        self,
+        robot,
+        gripper,
+        positions,
+        stop_event,
+        block_spacing,
+        block_height,
+        lowering_height,
+        lifting_height,
+        velocity,
+        acceleration,
+        grip_width,
+        pickup_axis,
+    ):
+        self.robot = robot
+        self.gripper = gripper
+        self.positions = positions
+        self.stop_event = stop_event
+        self.block_spacing = block_spacing
+        self.block_height = block_height
+        self.lowering_height = lowering_height
+        self.lifting_height = lifting_height
+        self.velocity = velocity
+        self.acceleration = acceleration
+        self.grip_width = grip_width
+        self.pickup_axis = pickup_axis
+
+    def run(self):
+        pickup = self.positions["pickup_base"]
+        dropoff = self.positions["dropoff_base"]
+        for index in range(3):
+            self._check_stop()
+            pickup_target = self._offset(
+                pickup,
+                **{self.pickup_axis: self.block_spacing * index},
+            )
+            place_target = self._offset(
+                dropoff,
+                z=self.block_height * index,
+            )
+            self._move(pickup_target)
+            self.gripper.release()
+            self._move(self._offset(pickup_target, z=-self.lowering_height))
+            self.gripper.grab(self.grip_width)
+            self._move(self._offset(pickup_target, z=self.lifting_height))
+            self._move(self._offset(place_target, z=self.lifting_height))
+            self._move(self._offset(place_target, z=-self.lowering_height))
+            self.gripper.release()
+            self._move(self._offset(place_target, z=self.lifting_height))
+
+    def _move(self, pose):
+        self._check_stop()
+        self.robot.movel(
+            pose,
+            acceleration=self.acceleration,
+            velocity=self.velocity,
+        )
+        distance = math.sqrt(
+            (pose.x - getattr(self, "_last_x", pose.x)) ** 2
+            + (pose.y - getattr(self, "_last_y", pose.y)) ** 2
+            + (pose.z - getattr(self, "_last_z", pose.z)) ** 2
+        )
+        self._last_x, self._last_y, self._last_z = pose.x, pose.y, pose.z
+        if self.stop_event.wait(max(0.25, distance / self.velocity + 0.25)):
+            self.robot.stop_linear()
+            raise InterruptedError("Automatyzacja zatrzymana.")
+
+    def _check_stop(self):
+        if self.stop_event.is_set():
+            self.robot.stop_linear()
+            raise InterruptedError("Automatyzacja zatrzymana.")
+
+    @staticmethod
+    def _offset(pose, x=0.0, y=0.0, z=0.0):
+        return Pose(
+            pose.x + x,
+            pose.y + y,
+            pose.z + z,
+            pose.rx,
+            pose.ry,
+            pose.rz,
+        )

@@ -6,55 +6,42 @@ from threading import Event, Lock, Thread
 
 from pynput import keyboard
 
-from cobot import CobotConfig, URRobot
+from cobot import CobotConfig, PositionStore, TowerBuilder, URRobot
 
 
 # ============================================================
-# KONFIGURACJA COBOTA
+# KONFIGURACJA - DOPASUJ DO SWOJEGO STANOWISKA
 # ============================================================
 
 ROBOT_CONFIG = CobotConfig(
     model="UR7e",
-    ip="192.168.0.10",       # wpisz właściwy adres IP
+    ip="10.20.3.139",
     script_port=30002,
+    rtde_port=30004,
     timeout=3.0,
 )
 
+JOINT_SPEEDS = (0.30, 0.25, 0.22, 0.28, 0.24, 0.24)
+CONTROL_FREQUENCY = 6
+SPEED_DURATION = 0.30
 
-# ============================================================
-# KONFIGURACJA RUCHU
-# ============================================================
-
-# Na początku użyj małej wartości, np. 0.001.
-LINEAR_SPEED = 0.005
-
-# Prędkość obrotu w rad/s.
-ROTATION_SPEED = 0.05
-
-# Częstotliwość wysyłania komend ruchu.
-CONTROL_FREQUENCY = 8
-
-# Czas pojedynczej komendy speedl.
-SPEED_DURATION = 0.20
-
-
-# ============================================================
-# KONFIGURACJA CHWYTAKA
-# ============================================================
+BLOCK_SPACING = 0.05
+BLOCK_HEIGHT = 0.03
+LOWERING_HEIGHT = 0.05
+LIFTING_HEIGHT = 0.10
+AUTO_VELOCITY = 0.05
+AUTO_ACCELERATION = 0.20
+GRIPPER_WIDTH = 67.0
+GRIPPER_WIDTH_STEP = 1.0
+PICKUP_AXIS = "x"  # x, y albo z; kierunek układu bazowego robota
 
 GRIPPER_MIN_WIDTH = 51.0
 GRIPPER_MAX_WIDTH = 70.0
-GRIPPER_WIDTH_STEP = 1.0
-gripper_width = 65.0
+POSITIONS_PATH = Path(__file__).resolve().parent / "positions.json"
 
 
 class GripperTerminal:
-    """
-    Uruchamia istniejący gripper_terminal.py.
-
-    Ta klasa znajduje się w main.py, ponieważ chwytak
-    nie należy do biblioteki cobot.
-    """
+    """Uruchamia istniejący terminal i zachowuje jego komendy bez zmian."""
 
     def __init__(self):
         self.process = None
@@ -63,61 +50,32 @@ class GripperTerminal:
     def start(self):
         if self.process:
             return
-
-        terminal_path = (
-            Path(__file__).resolve().parent
-            / "gripper_terminal.py"
-        )
-
+        terminal_path = Path(__file__).resolve().parent / "gripper_terminal.py"
         if not terminal_path.exists():
-            raise FileNotFoundError(
-                f"Nie znaleziono pliku: {terminal_path}"
-            )
-
+            raise FileNotFoundError(f"Nie znaleziono pliku: {terminal_path}")
         self.process = subprocess.Popen(
-            [
-                sys.executable,
-                str(terminal_path),
-            ],
+            [sys.executable, str(terminal_path)],
             stdin=subprocess.PIPE,
             text=True,
         )
-
-        # Czas na znalezienie portu Bluetooth.
         time.sleep(2)
 
     def send(self, command):
-        if not self.process:
-            raise RuntimeError(
-                "Terminal chwytaka nie jest uruchomiony."
-            )
-
-        if not self.process.stdin:
-            raise RuntimeError(
-                "Brak wejścia stdin terminala chwytaka."
-            )
-
+        if not self.process or not self.process.stdin:
+            raise RuntimeError("Terminal chwytaka nie jest uruchomiony.")
         with self.lock:
             try:
-                self.process.stdin.write(
-                    command + "\n"
-                )
+                self.process.stdin.write(command + "\n")
                 self.process.stdin.flush()
             except (BrokenPipeError, OSError) as error:
-                raise RuntimeError(
-                    "Nie można wysłać komendy "
-                    "do terminala chwytaka."
-                ) from error
-
+                raise RuntimeError("Nie można wysłać komendy do chwytaka.") from error
         print(f"[CHWYTAK] {command}")
 
     def set_width(self, width):
-        width = self._validate_width(width)
-        self.send(f"WIDTH {width:g}")
+        self.send(f"WIDTH {self._validate_width(width):g}")
 
     def grab(self, width):
-        width = self._validate_width(width)
-        self.send(f"GRAB {width:g}")
+        self.send(f"GRAB {self._validate_width(width):g}")
 
     def release(self):
         self.send("RELEASE")
@@ -128,7 +86,6 @@ class GripperTerminal:
     def close(self):
         if not self.process:
             return
-
         try:
             self.zero()
             time.sleep(0.2)
@@ -143,59 +100,48 @@ class GripperTerminal:
     @staticmethod
     def _validate_width(width):
         width = float(width)
-
-        if not (
-            GRIPPER_MIN_WIDTH
-            <= width
-            <= GRIPPER_MAX_WIDTH
-        ):
+        if not GRIPPER_MIN_WIDTH <= width <= GRIPPER_MAX_WIDTH:
             raise ValueError(
-                "Szerokość chwytaka musi być w zakresie "
-                f"{GRIPPER_MIN_WIDTH:g}-"
-                f"{GRIPPER_MAX_WIDTH:g} mm."
+                f"Szerokość chwytaka musi być w zakresie "
+                f"{GRIPPER_MIN_WIDTH:g}-{GRIPPER_MAX_WIDTH:g} mm."
             )
-
         return width
 
 
 class KeyboardController:
-    """
-    Sterowanie ciągłe.
-
-    Robot porusza się tak długo, jak długo klawisz
-    znajduje się w pressed_keys.
-    """
-
     def __init__(self, robot):
         self.robot = robot
         self.pressed_keys = set()
         self.lock = Lock()
         self.running = Event()
+        self.enabled = Event()
         self.thread = None
 
     def start(self):
         self.running.set()
-
-        self.thread = Thread(
-            target=self._control_loop,
-            daemon=True,
-        )
+        self.enabled.set()
+        self.thread = Thread(target=self._control_loop, daemon=True)
         self.thread.start()
+
+    def set_enabled(self, enabled):
+        if enabled:
+            self.enabled.set()
+        else:
+            self.enabled.clear()
+            with self.lock:
+                self.pressed_keys.clear()
+            self.robot.stopj()
 
     def stop(self):
         self.running.clear()
-
-        with self.lock:
-            self.pressed_keys.clear()
-
-        try:
-            self.robot.stop_linear()
-        except Exception:
-            pass
+        self.set_enabled(False)
+        if self.thread and self.thread.is_alive():
+            self.thread.join(timeout=1)
 
     def press(self, key):
-        with self.lock:
-            self.pressed_keys.add(key)
+        if self.enabled.is_set():
+            with self.lock:
+                self.pressed_keys.add(key)
 
     def release(self, key):
         with self.lock:
@@ -203,244 +149,208 @@ class KeyboardController:
 
     def _control_loop(self):
         delay = 1.0 / CONTROL_FREQUENCY
-
         while self.running.is_set():
-            velocity = self._calculate_velocity()
-
-            if velocity is not None:
-                try:
-                    self.robot.speedl(
-                        x=velocity[0],
-                        y=velocity[1],
-                        z=velocity[2],
-                        rz=velocity[5],
-                        acceleration=0.3,
-                        duration=SPEED_DURATION,
-                    )
-                except Exception as error:
-                    print(f"[COBOT] Błąd ruchu: {error}")
-                    self.running.clear()
-                    break
-
+            if self.enabled.is_set():
+                velocity = self._calculate_velocity()
+                if velocity is not None:
+                    try:
+                        self.robot.speedj(
+                            joints=velocity,
+                            acceleration=0.5,
+                            duration=SPEED_DURATION,
+                        )
+                    except Exception as error:
+                        print(f"[COBOT] Błąd ruchu: {error}")
+                        self.running.clear()
+                        break
             time.sleep(delay)
 
     def _calculate_velocity(self):
         with self.lock:
             keys = set(self.pressed_keys)
-
-        x = 0.0
-        y = 0.0
-        z = 0.0
-        rz = 0.0
-
-        # WASD
-        if self._has_char(keys, "w"):
-            x += LINEAR_SPEED
-
-        if self._has_char(keys, "s"):
-            x -= LINEAR_SPEED
-
-        if self._has_char(keys, "a"):
-            y += LINEAR_SPEED
-
-        if self._has_char(keys, "d"):
-            y -= LINEAR_SPEED
-
-        # CTRL / SHIFT
-        if (
-            keyboard.Key.ctrl_l in keys
-            or keyboard.Key.ctrl_r in keys
-        ):
-            z += LINEAR_SPEED
-
-        if (
-            keyboard.Key.shift_l in keys
-            or keyboard.Key.shift_r in keys
-        ):
-            z -= LINEAR_SPEED
-
-        # Strzałki
-        if keyboard.Key.up in keys:
-            x += LINEAR_SPEED
-
-        if keyboard.Key.down in keys:
-            x -= LINEAR_SPEED
-
-        if keyboard.Key.left in keys:
-            y += LINEAR_SPEED
-
-        if keyboard.Key.right in keys:
-            y -= LINEAR_SPEED
-
-        # Obrót chwytaka
-        if self._has_char(keys, "<"):
-            rz += ROTATION_SPEED
-
-        if self._has_char(keys, ">"):
-            rz -= ROTATION_SPEED
-
-        if x == 0 and y == 0 and z == 0 and rz == 0:
-            return None
-
-        return x, y, z, 0.0, 0.0, rz
+        joints = [0.0] * 6
+        pairs = (("w", "s"), ("a", "d"), ("q", "e"),
+                 ("r", "f"), ("t", "g"), ("y", "h"))
+        for index, (positive, negative) in enumerate(pairs):
+            if self._has_char(keys, positive):
+                joints[index] += JOINT_SPEEDS[index]
+            if self._has_char(keys, negative):
+                joints[index] -= JOINT_SPEEDS[index]
+        return None if all(value == 0.0 for value in joints) else joints
 
     @staticmethod
     def _has_char(keys, expected):
-        for key in keys:
-            try:
-                if key.char.lower() == expected:
-                    return True
-            except AttributeError:
-                pass
+        return any(
+            getattr(key, "char", None)
+            and key.char.lower() == expected
+            for key in keys
+        )
 
-        return False
+
+def print_pose(name, pose):
+    print(
+        f"[POZYCJA] {name}: "
+        f"X={pose.x:.4f} Y={pose.y:.4f} Z={pose.z:.4f} "
+        f"RX={pose.rx:.4f} RY={pose.ry:.4f} RZ={pose.rz:.4f}"
+    )
 
 
 def print_help():
     print(
         """
 ============================================================
-STEROWANIE COBOTEM I CHWYTAKIEM
+STEROWANIE UR7e I CHWYTAKIEM
 ============================================================
-
-RUCH COBOTA:
-W                 X+
-S                 X-
-A                 Y+
-D                 Y-
-
-CTRL              Z+
-SHIFT             Z-
-
-STRZAŁKA GÓRA    X+
-STRZAŁKA DÓŁ     X-
-STRZAŁKA LEWO    Y+
-STRZAŁKA PRAWO   Y-
-
-<                 obrót chwytaka w jedną stronę
->                 obrót chwytaka w drugą stronę
-
-CHWYTAK:
-G                 GRAB z aktualną szerokością
-R                 RELEASE
-Z                 ZERO
-
-[                 zmniejszenie szerokości
-]                 zwiększenie szerokości
-
-ESC               zatrzymanie i wyjście
+W/S A/D Q/E R/F T/G Y/H  ręczne sterowanie stawami
+J                         GRAB z aktualną szerokością
+K                         RELEASE
+L                         ZERO
+U/I                       zmiana szerokości
+P                         zapisz pozycję pobierania
+O                         zapisz pozycję odkładania
+1                         automatyczna wieża z 3 bloczków
+SPACE                     zatrzymaj automatyzację
+ESC                       zatrzymaj robota i wyjdź
 ============================================================
 """
     )
 
 
 def main():
-    global gripper_width
-
+    gripper_width = GRIPPER_WIDTH
+    position_store = PositionStore(POSITIONS_PATH)
+    stop_event = Event()
+    automation_running = Event()
+    automation_thread = None
     robot = URRobot(ROBOT_CONFIG)
     gripper = GripperTerminal()
     controller = KeyboardController(robot)
 
+    def stop_automation():
+        if automation_running.is_set():
+            print("[AUTO] Zatrzymywanie...")
+            stop_event.set()
+            robot.stop_linear()
+
+    def run_automation():
+        nonlocal automation_thread
+        try:
+            positions = position_store.load()
+            missing = {"pickup_base", "dropoff_base"} - set(positions)
+            if missing:
+                print(
+                    "[AUTO] Brak pozycji: "
+                    + ", ".join(sorted(missing))
+                )
+                return
+            if PICKUP_AXIS not in ("x", "y", "z"):
+                raise ValueError("PICKUP_AXIS musi być równy x, y albo z.")
+
+            builder = TowerBuilder(
+                robot, gripper, positions, stop_event,
+                BLOCK_SPACING, BLOCK_HEIGHT, LOWERING_HEIGHT,
+                LIFTING_HEIGHT, AUTO_VELOCITY, AUTO_ACCELERATION,
+                gripper_width, PICKUP_AXIS,
+            )
+            print("[AUTO] Rozpoczynam układanie wieży.")
+            builder.run()
+            print("[AUTO] Wieża gotowa.")
+        except InterruptedError as error:
+            print(f"[AUTO] {error}")
+        except Exception as error:
+            print(f"[AUTO] Błąd: {error}")
+            stop_event.set()
+            try:
+                robot.stop_linear()
+            except Exception:
+                pass
+        finally:
+            automation_running.clear()
+            stop_event.clear()
+            controller.set_enabled(True)
+            automation_thread = None
+
+    def save_current_position(name):
+        pose = robot.get_actual_tcp_pose()
+        position_store.save(name, pose)
+        print_pose(name, pose)
+        print(f"[POZYCJA] Zapisano w {POSITIONS_PATH.name}.")
+
     def on_press(key):
-        global gripper_width
-
+        nonlocal gripper_width, automation_thread
         if key == keyboard.Key.esc:
+            stop_automation()
             return False
-
+        if key == keyboard.Key.space:
+            stop_automation()
+            return
         try:
             char = key.char.lower()
         except AttributeError:
             char = None
 
-        # Obsługa chwytaka
-        if char == "g":
-            gripper.grab(gripper_width)
-            print(
-                f"[CHWYTAK] GRAB {gripper_width:g} mm"
-            )
-            return
-
-        if char == "r":
-            gripper.release()
-            return
-
-        if char == "z":
-            gripper.zero()
-            return
-
-        # Zmiana szerokości chwytaka
-        if char == "[":
-            gripper_width = max(
-                GRIPPER_MIN_WIDTH,
-                gripper_width - GRIPPER_WIDTH_STEP,
-            )
-
-            gripper.set_width(gripper_width)
-            print(
-                f"[CHWYTAK] Szerokość: "
-                f"{gripper_width:g} mm"
-            )
-            return
-
-        if char == "]":
-            gripper_width = min(
-                GRIPPER_MAX_WIDTH,
-                gripper_width + GRIPPER_WIDTH_STEP,
-            )
-
-            gripper.set_width(gripper_width)
-            print(
-                f"[CHWYTAK] Szerokość: "
-                f"{gripper_width:g} mm"
-            )
-            return
-
-        # Obsługa ruchu Cobota
-        controller.press(key)
+        try:
+            if char == "j":
+                gripper.grab(gripper_width)
+            elif char == "k":
+                gripper.release()
+            elif char == "l":
+                gripper.zero()
+            elif char == "u":
+                gripper_width = max(
+                    GRIPPER_MIN_WIDTH,
+                    gripper_width - GRIPPER_WIDTH_STEP,
+                )
+                gripper.set_width(gripper_width)
+            elif char == "i":
+                gripper_width = min(
+                    GRIPPER_MAX_WIDTH,
+                    gripper_width + GRIPPER_WIDTH_STEP,
+                )
+                gripper.set_width(gripper_width)
+            elif char == "p":
+                save_current_position("pickup_base")
+            elif char == "o":
+                save_current_position("dropoff_base")
+            elif char == "1":
+                if automation_running.is_set():
+                    print("[AUTO] Program już działa.")
+                    return
+                automation_running.set()
+                stop_event.clear()
+                controller.set_enabled(False)
+                automation_thread = Thread(target=run_automation, daemon=True)
+                automation_thread.start()
+            else:
+                controller.press(key)
+        except Exception as error:
+            print(f"[BŁĄD] {error}")
 
     def on_release(key):
         controller.release(key)
 
     try:
         print_help()
-
         robot.connect()
         gripper.start()
         controller.start()
-
         print(
             f"[INFO] Gotowy: {ROBOT_CONFIG.model} "
-            f"{ROBOT_CONFIG.ip}:"
-            f"{ROBOT_CONFIG.script_port}"
+            f"{ROBOT_CONFIG.ip}:{ROBOT_CONFIG.script_port}"
         )
-
-        print(
-            f"[INFO] Początkowa szerokość chwytaka: "
-            f"{gripper_width:g} mm"
-        )
-
-        with keyboard.Listener(
-            on_press=on_press,
-            on_release=on_release,
-        ) as listener:
+        with keyboard.Listener(on_press=on_press, on_release=on_release) as listener:
             listener.join()
-
-    except ConnectionError as error:
-        print(f"[BŁĄD COBOTA] {error}")
-
-    except (RuntimeError, FileNotFoundError) as error:
-        print(f"[BŁĄD SYSTEMU] {error}")
-
+    except (ConnectionError, RuntimeError, FileNotFoundError) as error:
+        print(f"[BŁĄD] {error}")
     except KeyboardInterrupt:
         print("\n[INFO] Przerwano klawiaturą.")
-
     finally:
-        print("[INFO] Zatrzymywanie systemu.")
-
+        stop_automation()
+        if automation_thread and automation_thread.is_alive():
+            automation_thread.join(timeout=2)
         controller.stop()
         gripper.close()
         robot.disconnect()
-
         print("[INFO] Program zakończony.")
 
 

@@ -24,6 +24,7 @@ class CobotConfig:
     ip: str
     script_port: int = 30002
     timeout: float = 3.0
+    rtde_port: int = 30004
 
     def __post_init__(self):
         if not self.model.strip():
@@ -35,6 +36,11 @@ class CobotConfig:
         if not 1 <= self.script_port <= 65535:
             raise ValueError(
                 "Port musi być liczbą z zakresu 1-65535."
+            )
+
+        if not 1 <= self.rtde_port <= 65535:
+            raise ValueError(
+                "Port RTDE musi być liczbą z zakresu 1-65535."
             )
 
         if self.timeout <= 0:
