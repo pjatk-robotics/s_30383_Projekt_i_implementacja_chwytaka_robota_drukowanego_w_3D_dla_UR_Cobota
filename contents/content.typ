@@ -75,4 +75,4 @@ Poniższe ilustracje przedstawiają widoki modelu chwytaka opracowanego w Fusion
 )[
   #image("assets/images/model/fingers4.png", width: 80%)
 ]
-Geometria robocza chwytaka została dobrana do przedmiotów o szerokości od 63 mm do 73 mm. W praktyce oznacza to możliwość chwytania różnych obiektów cylindrycznych i zbliżonych kształtem, takich jak aluminiowe puszki napojów 500 ml, stalowe puszki oraz inne elementy mieszczące się w tym zakresie wymiarowym.
+W scenariuszu integracyjnym chwytak współpracuje z kostkami sześciennymi o nominalnym boku 58 mm. Wymiar ten służy do określenia rozstawu kolejnych punktów pobrania oraz wysokości warstw wieży. Ponieważ stanowisko nie ma czujnika do pomiaru kostki ani kontroli położenia stosu, rzeczywistą zdolność chwytania kostek oraz dokładność układania należy potwierdzić próbami na fizycznym stanowisku.

@@ -30,20 +30,20 @@ Wszystkie komendy są przesyłane w postaci tekstowej, zakończone znakiem noweg
   columns: (auto, auto, auto),
   align: (left, left, left),
   [*Komenda*], [*Parametr*], [*Opis*],
-  [ZERO], [brak], [Zerowanie -- palce maksymalnie otwarte (70°)],
+  [ZERO], [brak], [Otwarcie palców do bezpiecznego limitu 70 mm],
   [GRAB], [szerokość (mm)], [Chwytanie obiektu o danej szerokości],
   [WIDTH], [szerokość (mm)], [Ustawienie rozstawu palców bez chwytania],
-  [RELEASE], [brak], [Otwarcie palców (pozycja ZERO)],
+  [RELEASE], [brak], [Stopniowe otwieranie palców do limitu mechanicznego],
   [STATUS], [brak], [Wysłanie raportu aktualnego stanu],
 )
 
 Przykład sesji:
 ```
 -> ZERO
-Pozycja palców: 70 stopni (szerokość: 71 mm)
+Pozycja palców: 137 stopni (szerokość: 70 mm)
 
 -> GRAB 65
-Chwytanie przedmiotu (rozstaw: 65 mm, pozycja: 135 stopni)
+Chwytanie przedmiotu (rozstaw: 65 mm, pozycja: około 119 stopni)
 Gotowe.
 
 -> STATUS
@@ -52,15 +52,15 @@ Pozycja: 135 stopni | Szerokość: 65 mm | Bluetooth: połączony
 
 == Algorytm kalibracji
 
-Serwomechanizm MG996R sterowany jest w zakresie 0°--180°. Kalibracja empiryczna wykazała:
-- Kąt 70° → rozstaw palców 71 mm (pozycja otwarta)
-- Kąt 140° → rozstaw palców 51 mm (pozycja zamknięta)
+Serwomechanizm jest ograniczony programowo do zakresu około 70°--137°, odpowiadającego bezpiecznemu rozstawowi palców 51--70 mm. Są to granice wynikające z kalibracji i mechaniki chwytaka, a nie pełny elektryczny zakres serwa. Kalibracja przyjęta w programie:
+- Kąt 70° → rozstaw palców 51 mm (pozycja zamknięta)
+- Kąt 137° → rozstaw palców 70 mm (maksymalne bezpieczne otwarcie)
 
 Liniowa interpolacja między tymi punktami:
-$$"szerokość(kąt)" = 71 - (kąt - 70) times frac(71 - 51, 140 - 70) = 101 - 0.286 times "kąt"$$
+$$"szerokość(kąt)" = 51 + (kąt - 70) times frac(70 - 51, 137 - 70)$$
 
 Odwrotnie, aby ustawić daną szerokość:
-$$"kąt(szerokość)" = (101 - "szerokość") / 0.286$$
+$$"kąt(szerokość)" = 70 + ("szerokość" - 51) times frac(137 - 70, 70 - 51)$$
 
 Ta zależność umożliwia precyzyjne chwytanie obiektów o zadanej szerokości bez konieczności ręcznej kalibracji dla każdego rozmiaru.
 
@@ -69,7 +69,7 @@ Ta zależność umożliwia precyzyjne chwytanie obiektów o zadanej szerokości 
 Kod implementuje następujące mechanizmy ochronne:
 
 === Ograniczenie zakresu kątów
-Każdy ruch serwomechanizmu jest zablokowany w zakresie 0°--180°. Jeśli komenda przekroczy ten zakres, mikrokontroler automatycznie koryguje wartość do granic.
+Każdy ruch serwomechanizmu jest ograniczony do kalibrowanego zakresu 70°--137°, co odpowiada rozstawowi 51--70 mm. Mikrokontroler ogranicza żądaną szerokość do tych granic. Nie należy wysyłać bezpośrednich poleceń kątowych poza tym zakresem.
 
 === Timeout połączenia Bluetooth
 Moduł JDY-31-SPP sygnalizuje stan połączenia przez pin STATE (pin 4):

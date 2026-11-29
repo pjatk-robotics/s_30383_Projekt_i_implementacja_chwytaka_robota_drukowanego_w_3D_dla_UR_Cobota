@@ -25,13 +25,12 @@ JOINT_SPEEDS = (0.30, 0.25, 0.22, 0.28, 0.24, 0.24)
 CONTROL_FREQUENCY = 6
 SPEED_DURATION = 0.30
 
-BLOCK_SPACING = 0.05
-BLOCK_HEIGHT = 0.03
-LOWERING_HEIGHT = 0.05
-LIFTING_HEIGHT = 0.10
+BLOCK_SIZE = 0.058  # bok kostki 58 mm, w metrach
+BLOCK_COUNT = 3
+APPROACH_HEIGHT = 0.10
 AUTO_VELOCITY = 0.05
 AUTO_ACCELERATION = 0.20
-GRIPPER_WIDTH = 67.0
+GRIPPER_WIDTH = 56.0
 GRIPPER_WIDTH_STEP = 1.0
 PICKUP_AXIS = "x"  # x, y albo z; kierunek układu bazowego robota
 
@@ -206,11 +205,14 @@ J                         GRAB z aktualną szerokością
 K                         RELEASE
 L                         ZERO
 U/I                       zmiana szerokości
-P                         zapisz pozycję pobierania
-O                         zapisz pozycję odkładania
-1                         automatyczna wieża z 3 bloczków
+P                         zapisz pozycję pobierania (z kostką w chwytaku)
+O                         zapisz pozycję pierwszego odkładania (z kostką)
+1                         automatyczna wieża z 3 kostek 58 mm
 SPACE                     zatrzymaj automatyzację
 ESC                       zatrzymaj robota i wyjdź
+
+Zapisz P i O, gdy kostka jest pewnie chwycona i TCP znajduje się
+odpowiednio w punkcie chwytu oraz w miejscu odłożenia pierwszej kostki.
 ============================================================
 """
     )
@@ -247,10 +249,17 @@ def main():
                 raise ValueError("PICKUP_AXIS musi być równy x, y albo z.")
 
             builder = TowerBuilder(
-                robot, gripper, positions, stop_event,
-                BLOCK_SPACING, BLOCK_HEIGHT, LOWERING_HEIGHT,
-                LIFTING_HEIGHT, AUTO_VELOCITY, AUTO_ACCELERATION,
-                gripper_width, PICKUP_AXIS,
+                robot=robot,
+                gripper=gripper,
+                positions=positions,
+                stop_event=stop_event,
+                block_size=BLOCK_SIZE,
+                block_count=BLOCK_COUNT,
+                approach_height=APPROACH_HEIGHT,
+                velocity=AUTO_VELOCITY,
+                acceleration=AUTO_ACCELERATION,
+                grip_width=gripper_width,
+                pickup_axis=PICKUP_AXIS,
             )
             print("[AUTO] Rozpoczynam układanie wieży.")
             builder.run()

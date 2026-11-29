@@ -48,23 +48,34 @@ class TowerBuilder:
         gripper,
         positions,
         stop_event,
-        block_spacing,
-        block_height,
-        lowering_height,
-        lifting_height,
+        block_size,
+        block_count,
+        approach_height,
         velocity,
         acceleration,
         grip_width,
         pickup_axis,
     ):
+        if not math.isfinite(block_size) or block_size <= 0:
+            raise ValueError("Wymiar bloczka musi być większy od zera.")
+        if (
+            not isinstance(block_count, int)
+            or isinstance(block_count, bool)
+            or block_count <= 0
+        ):
+            raise ValueError("Liczba bloczków musi być dodatnią liczbą całkowitą.")
+        if not math.isfinite(approach_height) or approach_height <= 0:
+            raise ValueError("Wysokość podejścia musi być większa od zera.")
+        if pickup_axis not in ("x", "y", "z"):
+            raise ValueError("Oś pobierania musi być równa x, y albo z.")
+
         self.robot = robot
         self.gripper = gripper
         self.positions = positions
         self.stop_event = stop_event
-        self.block_spacing = block_spacing
-        self.block_height = block_height
-        self.lowering_height = lowering_height
-        self.lifting_height = lifting_height
+        self.block_size = block_size
+        self.block_count = block_count
+        self.approach_height = approach_height
         self.velocity = velocity
         self.acceleration = acceleration
         self.grip_width = grip_width
@@ -73,25 +84,34 @@ class TowerBuilder:
     def run(self):
         pickup = self.positions["pickup_base"]
         dropoff = self.positions["dropoff_base"]
-        for index in range(3):
+        for index in range(self.block_count):
             self._check_stop()
             pickup_target = self._offset(
                 pickup,
-                **{self.pickup_axis: self.block_spacing * index},
+                **{self.pickup_axis: self.block_size * index},
             )
             place_target = self._offset(
                 dropoff,
-                z=self.block_height * index,
+                z=self.block_size * index,
             )
+            pickup_approach = self._offset(
+                pickup_target,
+                z=self.approach_height,
+            )
+            place_approach = self._offset(
+                place_target,
+                z=self.approach_height,
+            )
+
+            self._move(pickup_approach)
+            self.gripper.release()
             self._move(pickup_target)
-            self.gripper.release()
-            self._move(self._offset(pickup_target, z=-self.lowering_height))
             self.gripper.grab(self.grip_width)
-            self._move(self._offset(pickup_target, z=self.lifting_height))
-            self._move(self._offset(place_target, z=self.lifting_height))
-            self._move(self._offset(place_target, z=-self.lowering_height))
+            self._move(pickup_approach)
+            self._move(place_approach)
+            self._move(place_target)
             self.gripper.release()
-            self._move(self._offset(place_target, z=self.lifting_height))
+            self._move(place_approach)
 
     def _move(self, pose):
         self._check_stop()

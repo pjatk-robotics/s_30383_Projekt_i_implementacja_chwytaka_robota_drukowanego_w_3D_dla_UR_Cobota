@@ -1,67 +1,81 @@
 = Przypadki użycia
 
-W rozdziale przedstawiono kluczowe interakcje operatora z systemem chwytaka.
+W rozdziale przedstawiono interakcje operatora z robotem UR Cobot i chwytakiem. W opisanym stanowisku operator steruje robotem z klawiatury, a chwytak jest obsługiwany przez program Python komunikujący się z modułem Bluetooth.
 
-== UC-01: Pobranie i odłożenie detalu
+== UC-01: Ręczne przenoszenie kostki i budowanie wieży
 
 *Aktor główny:* Operator stanowiska.
 
-*Warunek początkowy:* Robot w pozycji bazowej, detal dostępny w strefie pobrania, chwytak zasilony.
+*Warunek początkowy:* Robot i chwytak są uruchomione, stanowisko jest wolne od przeszkód, a pojedyncza kostka znajduje się w wyznaczonym miejscu pobrania. Kostka jest sześcianem o nominalnym boku 58 mm.
 
 *Scenariusz podstawowy:*
-1. Operator uruchamia program cyklu pick-and-place.
-2. Robot przemieszcza chwytak nad detal.
-3. Mikrokontroler wysyła sygnał do serwomechanizmu MG996R --- palce zamykają się na detalu.
-4. Robot transportuje detal do pozycji odkładczej.
-5. Mikrokontroler otwiera palce --- detal zostaje odłożony.
-6. Robot powraca do pozycji bazowej.
+1. Operator uruchamia program sterujący i upewnia się, że robot oraz chwytak są gotowe do pracy.
+2. Za pomocą klawiatury operator ustawia robota nad kostką w miejscu pobrania.
+3. Operator otwiera chwytak, opuszcza go do pozycji chwytu i zamyka palce na kostce.
+4. Operator steruje robotem z klawiatury, przenosi kostkę nad miejsce odkładania i ustawia ją na podłożu albo na wcześniej odłożonej kostce.
+5. Operator otwiera chwytak i odsuwa go od kostki.
+6. Jeżeli wieża nie ma jeszcze trzech elementów, operator umieszcza następną kostkę w tym samym miejscu pobrania i powtarza kroki 2--5.
+7. Po odłożeniu trzeciej kostki operator kończy cykl.
 
-*Rezultat:* Detal przeniesiony poprawnie, bez upuszczenia i uszkodzeń.
+*Rezultat:* Trzy kostki tworzą wieżę o nominalnej wysokości 174 mm, mierzonej od podłoża do górnej powierzchni. Położenie każdej kolejnej warstwy operator kontroluje podczas sterowania robotem.
 
-== UC-02: Zdalne sterowanie chwytakiem przez Bluetooth
+*Ograniczenia:* Stanowisko nie wykorzystuje czujnika do wykrywania kostki ani pomiaru wysokości stosu. Wymiary 58 mm są wartością nominalną, dlatego dokładność zależy od poprawnego ustawienia robota, wymiarów rzeczywistych kostek i kontroli operatora.
+
+== UC-02: Zapis pozycji roboczych
 
 *Aktor główny:* Operator.
 
-*Warunek początkowy:* Chwytak zasilony, moduł Bluetooth sparowany z urządzeniem operatora.
+*Warunek początkowy:* Robot jest połączony, a operator może bezpiecznie ustawić TCP w wymaganej pozycji.
 
 *Scenariusz podstawowy:*
-1. Operator wysyła komendę otwarcia/zamknięcia palców z urządzenia mobilnego lub komputera.
-2. Moduł Bluetooth przekazuje komendę do ATmega328P.
-3. Mikrokontroler ustawia odpowiednią pozycję serwomechanizmu.
-4. Palce przyjmują zadaną pozycję.
+1. Operator ustawia chwytak w bazowej pozycji pobrania, w której ma być uchwycona kostka.
+2. Operator naciska klawisz `P`; aktualna pozycja TCP zostaje zapisana jako pozycja pobrania.
+3. Operator ustawia TCP w bazowej pozycji odłożenia pierwszej kostki.
+4. Operator naciska klawisz `O`; aktualna pozycja TCP zostaje zapisana jako pozycja odłożenia.
+5. Program zapisuje pozycje w pliku `positions.json`.
 
-*Rezultat:* Chwytak odpowiada na polecenia bez konieczności fizycznego dostępu do stanowiska.
+*Rezultat:* Pozycje bazowe są dostępne po ponownym uruchomieniu programu.
 
-== UC-03: Uruchomienie stanowiska
+== UC-03: Zdalne sterowanie chwytakiem przez Bluetooth
 
 *Aktor główny:* Operator.
 
-*Warunek początkowy:* Akumulatory 18650 naładowane, chwytak zamontowany na robocie.
+*Warunek początkowy:* Chwytak jest zasilony, a moduł Bluetooth jest sparowany z komputerem sterującym.
 
 *Scenariusz podstawowy:*
-1. Operator załącza zasilanie akumulatorowe.
-2. Przetwornica LM2596 dostarcza właściwe napięcie do elektroniki.
-3. Mikrokontroler inicjalizuje się i ustawia serwomechanizm w pozycję spoczynkową (palce otwarte).
-4. Moduł Bluetooth zgłasza gotowość do parowania.
-5. Operator weryfikuje poprawność działania ruchem testowym.
+1. Program terminala wyszukuje port szeregowy Bluetooth i nawiązuje połączenie.
+2. Program sterujący wysyła do chwytaka komendę otwarcia, zamknięcia albo ustawienia szerokości.
+3. Moduł Bluetooth przekazuje komendę do mikrokontrolera.
+4. Mikrokontroler ustawia serwomechanizm w zadanej pozycji.
 
-*Rezultat:* Stanowisko gotowe do pracy.
+*Rezultat:* Operator może sterować palcami chwytaka z poziomu programu.
 
-== UC-04: Wyłączenie i odłożenie stanowiska
+== UC-04: Uruchomienie stanowiska
 
 *Aktor główny:* Operator.
 
-*Warunek początkowy:* Cykl roboczy zakończony, robot w pozycji bazowej.
+*Warunek początkowy:* Zasilanie robota i chwytaka jest dostępne, a chwytak jest zamontowany na robocie.
 
 *Scenariusz podstawowy:*
-1. Operator wydaje komendę otwarcia palców (chwytak pusty).
-2. Operator odłącza zasilanie akumulatorowe.
-3. Serwomechanizm zatrzymuje się w ostatniej pozycji.
+1. Operator uruchamia program Python.
+2. Program nawiązuje połączenie z robotem i uruchamia terminal komunikacji z chwytakiem.
+3. Operator sprawdza gotowość systemu i wykonuje ostrożny ruch testowy z klawiatury.
 
-*Rezultat:* Chwytak bezpiecznie wyłączony, gotowy do kolejnego uruchomienia.
+*Rezultat:* Stanowisko jest gotowe do ręcznego przenoszenia kostek.
 
-== Zastosowanie chwytaka do różnych przedmiotów
+== UC-05: Wyłączenie stanowiska
 
-Chwytak może być wykorzystywany do pobierania i odkładania przedmiotów mieszczących się w zakresie roboczym 63--73 mm, w szczególności aluminiowych puszek napojów 500 ml, stalowych puszek oraz innych detali o zbliżonej geometrii. W kodzie sterującym warto przewidzieć parametr szerokości przedmiotu, na podstawie którego wyznaczana będzie pozycja zacisku serwomechanizmu.
+*Aktor główny:* Operator.
 
-Takie rozwiązanie pozwala zachować prostą logikę sterowania przy jednoczesnej możliwości obsługi kilku typów obiektów bez mechanicznej przebudowy chwytaka.
+*Warunek początkowy:* Przenoszenie kostek zakończone, robot zatrzymany w bezpiecznej pozycji, a chwytak nie trzyma detalu.
+
+*Scenariusz podstawowy:*
+1. Operator otwiera chwytak.
+2. Operator kończy działanie programu.
+3. Program zatrzymuje robota, wysyła komendę bezpiecznego otwarcia chwytaka i zamyka połączenia.
+
+*Rezultat:* Robot i chwytak są zatrzymane, a stanowisko może zostać wyłączone.
+
+== Tryb automatycznego układania
+
+Program udostępnia także klawisz `1`, który uruchamia zaprogramowaną sekwencję trzech pobrań i odłożeń. W obecnej implementacji przyjmuje ona, że kostki oczekują w trzech pozycjach pobrania oddalonych od siebie o 58 mm wzdłuż skonfigurowanej osi. Nie zatrzymuje się po każdej kostce, aby operator mógł uzupełnić jedno, wspólne miejsce pobrania. Scenariusz z ręcznym podstawianiem kolejnych kostek opisany w UC-01 realizuje się zatem przez sterowanie klawiaturą.

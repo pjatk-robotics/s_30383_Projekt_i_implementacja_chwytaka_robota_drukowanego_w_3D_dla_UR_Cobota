@@ -9,16 +9,17 @@ const int pinLeda = 13;
 
 // Zakres pracy serwa
 const int KAT_ZAMKNIETY = 70;
-const int KAT_OTWARTY   = 140;
+const int KAT_OTWARTY   = 137;
 
 // Kalibracja mechaniczna
 const float ROZSTAW_PRZY_70  = 51.0;  // mm
-const float ROZSTAW_PRZY_140 = 71.0;  // mm
+const float ROZSTAW_PRZY_137 = 70.0;  // mm
 
 // Luz dociśnięcia
 const float MARGINES_CHWYTU = 0.0;
 
-int aktualnyKat = KAT_OTWARTY;
+// Po włączeniu chwytak ma rozpocząć od pozycji maksymalnie zamkniętej.
+int aktualnyKat = KAT_ZAMKNIETY;
 float szerokoscPrzedmiotu = 63.0;
 
 void wyslijWiadomosc(String tekst) {
@@ -62,9 +63,9 @@ void ustawKat(int nowyKat) {
 
 int szerokoscNaKat(float szerokoscMm) {
   if (szerokoscMm < ROZSTAW_PRZY_70) szerokoscMm = ROZSTAW_PRZY_70;
-  if (szerokoscMm > ROZSTAW_PRZY_140) szerokoscMm = ROZSTAW_PRZY_140;
+  if (szerokoscMm > ROZSTAW_PRZY_137) szerokoscMm = ROZSTAW_PRZY_137;
 
-  float zakresRozstawu = ROZSTAW_PRZY_140 - ROZSTAW_PRZY_70;
+  float zakresRozstawu = ROZSTAW_PRZY_137 - ROZSTAW_PRZY_70;
   float zakresKata = KAT_OTWARTY - KAT_ZAMKNIETY;
 
   float wspolczynnik = (szerokoscMm - ROZSTAW_PRZY_70) / zakresRozstawu;
@@ -78,7 +79,7 @@ int szerokoscNaKat(float szerokoscMm) {
 
 void zero() {
   ustawKat(KAT_OTWARTY);
-  wyslijWiadomosc("OK ZERO -> 140");
+  wyslijWiadomosc("OK ZERO -> 137");
 }
 
 void releaseObject() {
@@ -100,7 +101,7 @@ void grab(float szerokoscMm) {
   float docelowyRozstaw = szerokoscPrzedmiotu + MARGINES_CHWYTU;
 
   if (docelowyRozstaw < ROZSTAW_PRZY_70) docelowyRozstaw = ROZSTAW_PRZY_70;
-  if (docelowyRozstaw > ROZSTAW_PRZY_140) docelowyRozstaw = ROZSTAW_PRZY_140;
+  if (docelowyRozstaw > ROZSTAW_PRZY_137) docelowyRozstaw = ROZSTAW_PRZY_137;
 
   int docelowyKat = szerokoscNaKat(docelowyRozstaw);
   ustawKat(docelowyKat);
@@ -113,7 +114,7 @@ void grab(float szerokoscMm) {
 void status() {
   wyslijWiadomosc("STATUS angle=" + String(aktualnyKat) +
                   " width=" + String(szerokoscPrzedmiotu, 1) +
-                  " servo_range=70-140");
+                  " servo_range=70-137");
 }
 
 float pobierzLiczbeZKomendy(String komenda) {
