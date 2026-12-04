@@ -89,6 +89,52 @@ class TowerBuilderTests(unittest.TestCase):
                 pickup_axis="x",
             )
 
+    def test_picks_blocks_from_top_of_vertical_stack_downward(self):
+        robot = FakeRobot()
+        builder = TowerBuilder(
+            robot=robot,
+            gripper=FakeGripper(),
+            positions={
+                "pickup_base": Pose(0.4, 0.1, 0.3, 0.0, 0.0, 0.0),
+                "dropoff_base": Pose(0.5, 0.1, 0.2, 0.0, 0.0, 0.0),
+            },
+            stop_event=FakeStopEvent(),
+            block_size=0.058,
+            block_count=3,
+            approach_height=0.1,
+            velocity=0.05,
+            acceleration=0.2,
+            grip_width=58.0,
+            pickup_axis="z",
+            pickup_direction=-1,
+        )
+
+        builder.run()
+
+        pickup_contacts = robot.poses[1::6]
+        for actual, expected in zip(
+            (pose.z for pose in pickup_contacts),
+            (0.3, 0.242, 0.184),
+        ):
+            self.assertAlmostEqual(actual, expected)
+
+    def test_rejects_invalid_pickup_direction(self):
+        with self.assertRaises(ValueError):
+            TowerBuilder(
+                robot=FakeRobot(),
+                gripper=FakeGripper(),
+                positions={},
+                stop_event=FakeStopEvent(),
+                block_size=0.058,
+                block_count=1,
+                approach_height=0.1,
+                velocity=0.05,
+                acceleration=0.2,
+                grip_width=56.0,
+                pickup_axis="z",
+                pickup_direction=0,
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -9,9 +9,9 @@
     "city": ("pl": "Warszawa", "en": "Warsaw"),
     "abstract": ("pl": "Streszczenie", "en": "Abstract"),
     "keywords": ("pl": "Słowa kluczowe", "en": "Keywords"),
-    "toc-title": ("pl": "Spis Treści", "en": "Table of Contents"),
+    "toc-title": ("pl": "Spis treści", "en": "Table of Contents"),
     "list-of-listings": ("pl": "Spis Listingów", "en": "List of Listings"),
-    "list-of-figures": ("pl": "Spis Rysunków", "en": "List of Figures"),
+    "list-of-figures": ("pl": "Spis rysunków", "en": "List of Figures"),
     "list-of-tables": ("pl": "Spis Tabel", "en": "List of Tables"),
 )
 
@@ -186,12 +186,14 @@
     field-of-study: "Computer Science",
     authors: ("Radosław Kiełt --- s30383",),
     title: "Your Carefully Selected and Expressive Thesis Title",
+    title-en: "Your Carefully Selected and Expressive Thesis Title",
     supervisor: "Supervisor's Name",
     supervisor-pl: "Imię i nazwisko promotora",
     reviewer: "Reviewer's Name",
     reviewer-pl: "Imię i nazwisko recenzenta",
     abstract: placeholder-abstract,
     keywords: placeholder-keywords,
+    keywords-en: placeholder-keywords,
     for-printing: false,
     faculty-pl: "Wydział Informatyki",
     department-pl: "Nazwa katedry",
@@ -284,46 +286,40 @@
 
     set math.equation(numbering: "(1)")
 
-    context {
-        [
-            #titlepage(
-                language,
-                thesis-type,
-                normalMargins,
-                faculty,
-                department,
-                specialization,
-                authors,
-                title,
-                if text.lang == "pl" { supervisor-pl } else { supervisor },
-                if text.lang == "pl" { reviewer-pl } else { reviewer },
-            )
-        ]
-
-        if text.lang == "en" {
-            set text(lang: "pl")
-            [
-                #titlepage(
-                    "pl",
-                    thesis-type,
-                    normalMargins,
-                    faculty-pl,
-                    department-pl,
-                    specialization-pl,
-                    authors,
-                    title-pl,
-                    supervisor-pl,
-                    reviewer-pl,
-                )
-            ]
-            set text(lang: "en")
-        } else {
-            [~]
-            pagebreak()
-        }
-    }
-
-    set page(numbering: "1")
+    [
+        #set text(lang: "pl")
+        #titlepage(
+            "pl",
+            thesis-type,
+            normalMargins,
+            faculty-pl,
+            department-pl,
+            specialization-pl,
+            authors,
+            title-pl,
+            supervisor-pl,
+            reviewer-pl,
+        )
+    ]
+    pagebreak()
+    pagebreak()
+    [
+        #set text(lang: "en")
+        #titlepage(
+            "en",
+            thesis-type,
+            normalMargins,
+            faculty,
+            department,
+            specialization,
+            authors,
+            title-en,
+            supervisor,
+            reviewer,
+        )
+    ]
+    pagebreak()
+    pagebreak()
 
     import "@preview/codly:1.3.0": *
     import "@preview/codly-languages:0.1.1": *
@@ -341,33 +337,20 @@
         display-name: false
     )
 
-    context {
-        abstractAndKeywords(language, abstract, keywords)
+    set page(numbering: "1")
 
-        if text.lang == "en" {
-            pagebreak()
-            set text(lang: "pl")
-            abstractAndKeywords("pl", abstract-pl, keywords-pl)
-            set text(lang: "en")
-        }
-    }
-
-    context {
-        let stmtLang = text.lang
-        let fieldValue = if stmtLang == "pl" { field-of-study-pl } else { field-of-study }
-        let dateLocale = if stmtLang == "pl" { "pl" } else { "en-GB" }
-        let placeDate = [#commonPhrases.at("city").at(stmtLang), #icu.fmt(datetime.today(), date-fields: "YMD", locale: dateLocale, length: "long")#if stmtLang == "pl" [ r.]]
-
-        pagebreak()
-        pagebreak()
-        for (i, author) in authors.enumerate() {
-            if i > 0 { pagebreak() }
-            let parts = author.split("---")
-            let name = parts.at(0).trim()
-            let album = if parts.len() > 1 { parts.at(1).trim() } else { "" }
-            aiStatement(stmtLang, name, album, fieldValue, placeDate)
-        }
-    }
+    [
+        #set text(lang: "pl")
+        #abstractAndKeywords("pl", abstract-pl, keywords-pl)
+    ]
+    pagebreak()
+    pagebreak()
+    [
+        #set text(lang: "en")
+        #abstractAndKeywords("en", abstract, keywords-en)
+    ]
+    pagebreak()
+    pagebreak()
 
     align(
         center,
@@ -382,20 +365,43 @@
 
             show outline.entry.where(level: 3): it => emph(it)
 
-            outline(title: commonPhrases.at("toc-title").at(text.lang), target: heading)
+            outline(title: commonPhrases.at("toc-title").at("pl"), target: heading)
         }
     )
 
+    pagebreak()
+    context {
+        show outline: set heading(outlined: true)
+        outline(title: commonPhrases.at("list-of-figures").at("pl"), target: figure.where(kind: image))
+    }
+
+    pagebreak()
+    context {
+        let stmtLang = "pl"
+        let fieldValue = field-of-study-pl
+        let dateLocale = "pl"
+        let placeDate = [#commonPhrases.at("city").at(stmtLang), #icu.fmt(datetime.today(), date-fields: "YMD", locale: dateLocale, length: "long") r.]
+
+        for (i, author) in authors.enumerate() {
+            if i > 0 { pagebreak() }
+            let parts = author.split("---")
+            let name = parts.at(0).trim()
+            let album = if parts.len() > 1 { parts.at(1).trim() } else { "" }
+            aiStatement(stmtLang, name, album, fieldValue, placeDate)
+        }
+    }
+
+    pagebreak()
     body
 
     bibliography(
         "references.bib",
+        style: "ieee",
     )
 
     context {
         show outline: set heading(outlined: true)
         outline(title: commonPhrases.at("list-of-listings").at(text.lang), target: figure.where(kind: raw))
-        outline(title: commonPhrases.at("list-of-figures").at(text.lang), target: figure.where(kind: image))
         outline(title: commonPhrases.at("list-of-tables").at(text.lang), target: figure.where(kind: table))
     }
 }

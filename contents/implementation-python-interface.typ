@@ -2,9 +2,9 @@
 
 == Architektura
 
-Program `main.py` koordynuje sterowanie robotem UR Cobot i chwytakiem. Z klawiatury operator steruje ruchem robota, a komendy otwarcia, zamknięcia i ustawienia szerokości chwytaka są przekazywane przez `gripper_terminal.py` do mikrokontrolera za pośrednictwem Bluetooth SPP.
+Program `main.py` koordynuje sterowanie robotem i chwytakiem. Sterowanie ręczne przekazuje prędkości stawów robota; komendy chwytaka są przekazywane przez `gripper_terminal.py` do mikrokontrolera przez port szeregowy Bluetooth.
 
-Komunikacja z robotem wykorzystuje URScript do wykonywania ruchów oraz RTDE do odczytu aktualnej pozycji TCP. Pozycje robocze zapisane klawiszami `P` i `O` są przechowywane w pliku `positions.json`.
+Warstwa `cobot/ur.py` wysyła polecenia ruchu robota i odczytuje pozycję TCP. Pozycje zapisane klawiszami `P` i `O` są przechowywane w `positions.json`.
 
 == Sterowanie z klawiatury
 
@@ -13,9 +13,9 @@ Komunikacja z robotem wykorzystuje URScript do wykonywania ruchów oraz RTDE do 
  align: (left, left),
  [*Klawisze*], [*Działanie*],
  [`W` / `S`, `A` / `D`, `Q` / `E`, `R` / `F`, `T` / `G`, `Y` / `H`], [Ręczne sterowanie sześcioma stawami robota],
- [`J`], [Chwyt kostki z aktualnie ustawioną szerokością],
- [`K`], [Otwarcie palców],
- [`L`], [Powrót chwytaka do pozycji zerowej],
+ [`J`], [Wysłanie `GRAB` z aktualną szerokością],
+ [`K`], [Wysłanie `RELEASE`],
+ [`L`], [Wysłanie `ZERO` (kąt 137°)],
  [`U` / `I`], [Zmniejszenie / zwiększenie zadanej szerokości chwytu],
  [`P`], [Zapis aktualnej pozycji TCP jako bazowej pozycji pobrania],
  [`O`], [Zapis aktualnej pozycji TCP jako bazowej pozycji odłożenia],
@@ -24,17 +24,17 @@ Komunikacja z robotem wykorzystuje URScript do wykonywania ruchów oraz RTDE do 
  [`Esc`], [Zatrzymanie robota i zakończenie programu],
 )
 
-W ręcznym scenariuszu operator przemieszcza jedną kostkę, otwiera i zamyka chwytak odpowiednimi klawiszami, a po odłożeniu kostki podstawia następną w to samo miejsce pobrania. Czynności powtarza do ułożenia trzech warstw. Wartość szerokości chwytu należy ustawić i zweryfikować na fizycznym stanowisku.
+W ręcznym scenariuszu operator pobiera pojedynczą kostkę, przenosi ją sterując robotem z klawiatury, a po odłożeniu podstawia następną w to samo miejsce pobrania. Program przyjmuje nastawy szerokości 52--72 mm; dokładność rzeczywistego rozstawu należy ocenić na podstawie pomiarów. Kostki są demonstracyjne; przy innych obiektach operator powinien ocenić ich kształt i stabilność chwytu.
 
 == Obliczenia położeń kostek
 
-Przyjęty bok kostki wynosi 58 mm, czyli 0,058 m, ponieważ współrzędne robota są wyrażane w metrach. Dla automatycznej sekwencji kolejne pozycje pobrania są przesuwane wzdłuż skonfigurowanej osi o wielokrotność boku kostki. Pozycje kolejnych warstw wieży są wyznaczane przez dodanie do bazowej wysokości wartości 0 m, 0,058 m i 0,116 m. Nominalna wysokość trzech ułożonych warstw wynosi 0,174 m.
+Kostki o nominalnym boku 58 mm są detalami demonstracyjnymi, a nie jedynym przedmiotem przeznaczonym do chwytania. W konfiguracji programu wymiar 58 mm zapisano jako 0,058 m. W demonstracyjnej sekwencji kolejne pozycje pobrania są przesuwane wzdłuż skonfigurowanej osi i kierunku o wielokrotność tej wartości. Pozycje odkładania są przesuwane w osi Z o 0 m, 0,058 m i 0,116 m; nominalna wysokość trzech warstw wynosi 0,174 m.
 
-Obliczenia nie wykorzystują pomiaru z czujnika. Zakładają niezmienny wymiar kostki, prawidłowe ustawienie punktów TCP i brak przesunięcia wcześniej odłożonych elementów. Operator powinien obserwować proces i przerwać ruch, jeśli ułożenie odbiega od założeń.
+Wyliczenie pozycji nie wykorzystuje czujnika kostki ani stosu. Zakłada nominalny wymiar kostki, poprawnie zapisane pozycje TCP i brak przesunięcia wcześniej odłożonych elementów. Są to założenia sekwencji, a nie potwierdzone parametry rzeczywistego stanowiska.
 
 == Ograniczenia trybu automatycznego
 
-Klawisz `1` uruchamia trzy kolejne cykle pobrania i odłożenia. W tej sekwencji program zakłada, że trzy kostki są już ułożone w miejscu pobrania w odstępach równych 58 mm. Program nie oczekuje na ręczne uzupełnienie jednej pozycji pobrania pomiędzy cyklami. Jeżeli kostki są podawane pojedynczo w to samo miejsce, należy używać ręcznego sterowania z klawiatury opisanego w UC-01.
+Klawisz `1` domyślnie uruchamia trzy cykle. Sekwencja oczekuje kostek w kolejnych pozycjach pobrania oddalonych o 58 mm; nie zatrzymuje się w celu uzupełnienia jednej wspólnej pozycji. Dla podawania pojedynczej kostki w to samo miejsce należy użyć sterowania ręcznego opisanego w UC-01.
 
 == Uruchomienie i połączenie z chwytakiem
 
@@ -43,7 +43,7 @@ Uruchomienie całego stanowiska:
 python main.py
 ```
 
-Program łączy się z robotem, uruchamia terminal chwytaka, a następnie oczekuje na polecenia z klawiatury. Terminal wykrywa port szeregowy Bluetooth i używa łącza SPP do komunikacji z mikrokontrolerem.
+Program nawiązuje połączenie z robotem, uruchamia terminal chwytaka i oczekuje na polecenia z klawiatury. Terminal wyszukuje port szeregowy na podstawie opisu portu, a przy jednym dostępnym porcie używa go jako domyślnego.
 
 Sam terminal chwytaka można uruchomić oddzielnie w celu diagnostyki:
 ```bash

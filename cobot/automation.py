@@ -55,6 +55,7 @@ class TowerBuilder:
         acceleration,
         grip_width,
         pickup_axis,
+        pickup_direction=1,
     ):
         if not math.isfinite(block_size) or block_size <= 0:
             raise ValueError("Wymiar bloczka musi być większy od zera.")
@@ -68,6 +69,12 @@ class TowerBuilder:
             raise ValueError("Wysokość podejścia musi być większa od zera.")
         if pickup_axis not in ("x", "y", "z"):
             raise ValueError("Oś pobierania musi być równa x, y albo z.")
+        if (
+            not isinstance(pickup_direction, int)
+            or isinstance(pickup_direction, bool)
+            or pickup_direction not in (-1, 1)
+        ):
+            raise ValueError("Kierunek pobierania musi wynosić -1 albo 1.")
 
         self.robot = robot
         self.gripper = gripper
@@ -80,6 +87,7 @@ class TowerBuilder:
         self.acceleration = acceleration
         self.grip_width = grip_width
         self.pickup_axis = pickup_axis
+        self.pickup_direction = pickup_direction
 
     def run(self):
         pickup = self.positions["pickup_base"]
@@ -88,7 +96,10 @@ class TowerBuilder:
             self._check_stop()
             pickup_target = self._offset(
                 pickup,
-                **{self.pickup_axis: self.block_size * index},
+                **{
+                    self.pickup_axis:
+                        self.block_size * index * self.pickup_direction
+                },
             )
             place_target = self._offset(
                 dropoff,

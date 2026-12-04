@@ -12,11 +12,11 @@ const int KAT_ZAMKNIETY = 70;
 const int KAT_OTWARTY   = 137;
 
 // Kalibracja mechaniczna
-const float ROZSTAW_PRZY_70  = 51.0;  // mm
-const float ROZSTAW_PRZY_137 = 70.0;  // mm
+const float ROZSTAW_PRZY_70  = 52.0;  // mm
+const float ROZSTAW_PRZY_137 = 72.0;  // mm
 
-// Luz dociśnięcia
-const float MARGINES_CHWYTU = 0.0;
+// Korekta empiryczna: zadana szerokość była zawyżona o ok. 3 mm.
+const float KOREKTA_ROZSTAWU = -3.0;
 
 // Po włączeniu chwytak ma rozpocząć od pozycji maksymalnie zamkniętej.
 int aktualnyKat = KAT_ZAMKNIETY;
@@ -98,7 +98,7 @@ void setWidth(float szerokoscMm) {
 void grab(float szerokoscMm) {
   szerokoscPrzedmiotu = szerokoscMm;
 
-  float docelowyRozstaw = szerokoscPrzedmiotu + MARGINES_CHWYTU;
+  float docelowyRozstaw = szerokoscPrzedmiotu + KOREKTA_ROZSTAWU;
 
   if (docelowyRozstaw < ROZSTAW_PRZY_70) docelowyRozstaw = ROZSTAW_PRZY_70;
   if (docelowyRozstaw > ROZSTAW_PRZY_137) docelowyRozstaw = ROZSTAW_PRZY_137;
@@ -106,8 +106,8 @@ void grab(float szerokoscMm) {
   int docelowyKat = szerokoscNaKat(docelowyRozstaw);
   ustawKat(docelowyKat);
 
-  wyslijWiadomosc("OK GRAB width=" + String(szerokoscPrzedmiotu, 1) +
-                  " gap=" + String(docelowyRozstaw, 1) +
+  wyslijWiadomosc("OK GRAB target=" + String(szerokoscPrzedmiotu, 1) +
+                  " servo_gap=" + String(docelowyRozstaw, 1) +
                   " angle=" + String(aktualnyKat));
 }
 

@@ -1,124 +1,63 @@
-= Implementacja oprogramowania --- kod Arduino
+= Implementacja oprogramowania --- firmware chwytaka
 
-== Architektura mikrokontrolera
+== Architektura
 
-Kod Arduino realizuje trzy główne funkcje:
-+ *Sterowanie serwomechanizmem* MG996R na podstawie komend otrzymywanych z interfejsu
-+ *Komunikacja dwukierunkowa* przez moduł Bluetooth (SoftwareSerial na pinach 2 i 3)
-+ *Monitorowanie stanu* i sygnalizacja wizualna przez diodę LED
+Firmware w `arduino/arduino.ino` steruje serwomechanizmem i interpretuje tekstowe komendy zakończone znakiem nowej linii. Kod używa biblioteki `SoftwareSerial` do komunikacji szeregowej przez piny cyfrowe @ArduinoSoftwareSerial. W tej wersji firmware przypisano komunikację do pinów 2 i 3, sygnał serwa do pinu 10, a diodę LED do pinu 13.
 
-== Konfiguracja sprzętu
-
-Mikrokontroler ATmega328P (Arduino Nano) podłączony jest następująco:
+== Konfiguracja i protokół
 
 #table(
   columns: (auto, auto, auto),
   align: (center, center, left),
-  [*Urządzenie*], [*Pin Arduino*], [*Funkcja*],
-  [Servo MG996R - sygnał], [10], [PWM do serwomechanizmu],
-  [Bluetooth JDY-31-SPP - RX], [2], [Odbieranie danych z modułu BT],
-  [Bluetooth JDY-31-SPP - TX], [3], [Wysyłanie danych do modułu BT],
-  [Bluetooth JDY-31-SPP - STATE], [4], [Indykator połączenia (input)],
-  [Dioda LED statusu], [13], [Sygnalizacja wizualna stanu],
+  [*Funkcja*], [*Pin*], [*Opis w firmware*],
+  [Sygnał serwa], [10], [Wyjście sterujące serwomechanizmem],
+  [SoftwareSerial RX], [2], [Odbiór komend],
+  [SoftwareSerial TX], [3], [Wysyłanie odpowiedzi],
+  [Dioda LED], [13], [Włączana podczas procedury zmiany kąta],
 )
 
-== Protokół komunikacji
-
-Wszystkie komendy są przesyłane w postaci tekstowej, zakończone znakiem nowego wiersza (`\n`). Format: `[KOMENDA] [PARAMETR]`.
+Każda komenda jest tekstem zakończonym `\n`. Dostępne komendy:
 
 #table(
-  columns: (auto, auto, auto),
+  columns: (auto, auto, 1fr),
   align: (left, left, left),
-  [*Komenda*], [*Parametr*], [*Opis*],
-  [ZERO], [brak], [Otwarcie palców do bezpiecznego limitu 70 mm],
-  [GRAB], [szerokość (mm)], [Chwytanie obiektu o danej szerokości],
-  [WIDTH], [szerokość (mm)], [Ustawienie rozstawu palców bez chwytania],
-  [RELEASE], [brak], [Stopniowe otwieranie palców do limitu mechanicznego],
-  [STATUS], [brak], [Wysłanie raportu aktualnego stanu],
+  [*Komenda*], [*Argument*], [*Działanie w kodzie*],
+  [`ZERO`], [brak], [Ustawia kąt 137°],
+  [`GRAB`], [opcjonalna szerokość w mm], [Ustawia kąt wyliczony z podanej albo zapamiętanej szerokości],
+  [`WIDTH`], [szerokość w mm], [Zapamiętuje szerokość; nie porusza serwem],
+  [`RELEASE`], [brak], [Zwiększa kąt o 20°, nie przekraczając 137°],
+  [`STATUS`], [brak], [Zwraca zapamiętany kąt, szerokość i programowy zakres kątów],
 )
 
-Przykład sesji:
-```
--> ZERO
-Pozycja palców: 137 stopni (szerokość: 70 mm)
+Komenda `GRAB` przyjmuje zadaną szerokość, a firmware odejmuje od niej empiryczną korektę 3 mm przed przeliczeniem nastawy serwa. Korekta wynika ze wstępnych pomiarów, w których dla nastaw 52--67 mm rozstaw był większy o około 3 mm. Następnie nastawa jest ograniczana do zakresu kalibracji mechanicznej 52--72 mm. Przy dolnym ograniczeniu korekta nie pozwala osiągnąć mniejszego rozstawu: w pomiarze przed korektą `GRAB 52` dawało 55 mm. Dokładność po zmianie oraz powtarzalność wymagają ponownego pomiaru; firmware nie mierzy rzeczywistego rozstawu. Zależność używana do przeliczenia skorygowanej nastawy na kąt ma postać:
 
--> GRAB 65
-Chwytanie przedmiotu (rozstaw: 65 mm, pozycja: około 119 stopni)
-Gotowe.
+$
+"nastawa_serwa" = "szerokość" - 3
+$
 
--> STATUS
-Pozycja: 135 stopni | Szerokość: 65 mm | Bluetooth: połączony
-```
+$
+"kąt(nastawa_serwa)" = 70 + ("nastawa_serwa" - 52) times frac(137 - 70, 72 - 52)
+$
 
-== Algorytm kalibracji
+Firmware zaokrągla wynik do całkowitej wartości kąta. Odpowiedź `GRAB` podaje zadaną szerokość i skorygowaną nastawę serwa (`servo_gap`), a nie pomiar rzeczywistego rozstawu. Dokładność nastaw pośrednich po korekcie, powtarzalność, siłę chwytu i utrzymanie detalu należy ocenić w próbach.
 
-Serwomechanizm jest ograniczony programowo do zakresu około 70°--137°, odpowiadającego bezpiecznemu rozstawowi palców 51--70 mm. Są to granice wynikające z kalibracji i mechaniki chwytaka, a nie pełny elektryczny zakres serwa. Kalibracja przyjęta w programie:
-- Kąt 70° → rozstaw palców 51 mm (pozycja zamknięta)
-- Kąt 137° → rozstaw palców 70 mm (maksymalne bezpieczne otwarcie)
+== Ograniczenia i sygnalizacja
 
-Liniowa interpolacja między tymi punktami:
-$$"szerokość(kąt)" = 51 + (kąt - 70) times frac(70 - 51, 137 - 70)$$
+Firmware nie monitoruje pinu `STATE`, nie raportuje stanu połączenia Bluetooth i nie implementuje timeoutu ani automatycznego powrotu do pozycji otwartej przy utracie komunikacji. `STATUS` zwraca wartość zapamiętaną przez program, a nie pomiar rzeczywistej pozycji palców.
 
-Odwrotnie, aby ustawić daną szerokość:
-$$"kąt(szerokość)" = 70 + ("szerokość" - 51) times frac(137 - 70, 70 - 51)$$
-
-Ta zależność umożliwia precyzyjne chwytanie obiektów o zadanej szerokości bez konieczności ręcznej kalibracji dla każdego rozmiaru.
-
-== Obsługa błędów i bezpieczeństwo
-
-Kod implementuje następujące mechanizmy ochronne:
-
-=== Ograniczenie zakresu kątów
-Każdy ruch serwomechanizmu jest ograniczony do kalibrowanego zakresu 70°--137°, co odpowiada rozstawowi 51--70 mm. Mikrokontroler ogranicza żądaną szerokość do tych granic. Nie należy wysyłać bezpośrednich poleceń kątowych poza tym zakresem.
-
-=== Timeout połączenia Bluetooth
-Moduł JDY-31-SPP sygnalizuje stan połączenia przez pin STATE (pin 4):
-- HIGH: brak połączenia
-- LOW: połączenie aktywne
-
-Jeśli połączenie zostanie przerwane podczas ruchu, palce pozostają w ostatniej znanej pozycji. Można je zresetować komendą ZERO po przywróceniu połączenia.
-
-=== Dioda LED statusu
-- *Miganie* (okres 500 ms): oczekiwanie na połączenie
-- *Światło ciągłe*: połączenie aktywne
-- *Gaszenie podczas ruchu*: serwomechanizm pracuje
+Dioda na pinie 13 jest włączana na czas funkcji ustawiającej kąt serwa i wygaszana po jej zakończeniu. Nie sygnalizuje połączenia, gotowości ani błędu. Polecenia `ZERO` i `RELEASE` również nie są funkcjami bezpieczeństwa i nie potwierdzają fizycznego osiągnięcia zadanej pozycji.
 
 == Przepływ danych
 
 ```
-┌─────────────────┐
-│   Urządzenie    │
-│  (PC/telefon)   │
-└────────┬────────┘
-         │ (UART 9600 bps)
-         │
-┌────────▼──────────────────────┐
-│  Moduł Bluetooth JDY-31-SPP    │
-│  (pin 2: RX, pin 3: TX)        │
-└────────┬──────────────────────┘
-         │
-┌────────▼──────────────────────────────┐
-│      ATmega328P (Arduino Nano)         │
-│ - Parsowanie komend (loop)             │
-│ - Obliczanie pozycji serwa             │
-│ - Wysyłanie sygnału PWM (pin 10)       │
-│ - Monitorowanie STATE (pin 4)          │
-│ - Raportowanie na UART (pins 2, 3)    │
-└────────┬──────────────────────────────┘
-         │ (PWM 50 Hz)
-         │
-┌────────▼──────────────┐
-│   Serwomechanizm      │
-│     MG996R (pin 10)   │
-└───────────────────────┘
+Program Python
+      │ tekstowe komendy przez port szeregowy Bluetooth
+      ▼
+SoftwareSerial (piny 2 i 3)
+      │
+Firmware Arduino ── sygnał sterujący (pin 10) ── Serwomechanizm
+      │
+      └── dioda LED (pin 13; zmiana kąta)
 ```
 
-== Pełny kod
-
-Kod Arduino znajduje się w pliku `gripper_code.ino` w katalogu `arduino/`. Zawiera:
-- Inicjalizację sprzętu w `setup()`
-- Główną pętlę przetwarzania komend w `loop()`
-- Funkcje interpolacji szerokości w `szerokoscNaKat()`
-- Obsługę błędów i raportowania statusu
-
-Kod jest w pełni skomentowany i gotowy do wgrania na Arduino Nano za pomocą narzędzia Arduino IDE.
+Kod źródłowy w repozytorium zawiera inicjalizację sprzętu w `setup()`, obsługę komend w `obsluzKomende()` oraz przeliczenie szerokości w `szerokoscNaKat()`. Przed użyciem należy sprawdzić, czy przypisania pinów i wartości kalibracyjne odpowiadają zmontowanemu urządzeniu.

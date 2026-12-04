@@ -33,9 +33,10 @@ AUTO_ACCELERATION = 0.20
 GRIPPER_WIDTH = 56.0
 GRIPPER_WIDTH_STEP = 1.0
 PICKUP_AXIS = "x"  # x, y albo z; kierunek układu bazowego robota
+PICKUP_DIRECTION = 1  # 1 albo -1; używane z PICKUP_AXIS
 
-GRIPPER_MIN_WIDTH = 51.0
-GRIPPER_MAX_WIDTH = 70.0
+GRIPPER_MIN_WIDTH = 52.0
+GRIPPER_MAX_WIDTH = 72.0
 POSITIONS_PATH = Path(__file__).resolve().parent / "positions.json"
 
 
@@ -194,9 +195,9 @@ def print_pose(name, pose):
     )
 
 
-def print_help():
+def print_help(block_count, pickup_axis, pickup_direction):
     print(
-        """
+        f"""
 ============================================================
 STEROWANIE UR7e I CHWYTAKIEM
 ============================================================
@@ -205,20 +206,26 @@ J                         GRAB z aktualną szerokością
 K                         RELEASE
 L                         ZERO
 U/I                       zmiana szerokości
-P                         zapisz pozycję pobierania (z kostką w chwytaku)
-O                         zapisz pozycję pierwszego odkładania (z kostką)
-1                         automatyczna wieża z 3 kostek 58 mm
+P                         zapisz pozycję chwytu pierwszej kostki
+O                         zapisz pozycję odłożenia pierwszej kostki
+1                         demonstracja wieży z {block_count} kostek 58 mm
 SPACE                     zatrzymaj automatyzację
 ESC                       zatrzymaj robota i wyjdź
 
-Zapisz P i O, gdy kostka jest pewnie chwycona i TCP znajduje się
-odpowiednio w punkcie chwytu oraz w miejscu odłożenia pierwszej kostki.
+Punkt pobierania: kolejne kostki co 58 mm w osi {pickup_axis.upper()},
+kierunek {pickup_direction:+d}. Punkt odkładania: wieża rośnie w osi Z.
+Zapisz P w pozycji chwytu pierwszej kostki, O w pozycji odłożenia
+pierwszej kostki. Punkty są zapisywane w positions.json.
 ============================================================
 """
     )
 
 
-def main():
+def main(
+    block_count=BLOCK_COUNT,
+    pickup_axis=PICKUP_AXIS,
+    pickup_direction=PICKUP_DIRECTION,
+):
     gripper_width = GRIPPER_WIDTH
     position_store = PositionStore(POSITIONS_PATH)
     stop_event = Event()
@@ -245,7 +252,7 @@ def main():
                     + ", ".join(sorted(missing))
                 )
                 return
-            if PICKUP_AXIS not in ("x", "y", "z"):
+            if pickup_axis not in ("x", "y", "z"):
                 raise ValueError("PICKUP_AXIS musi być równy x, y albo z.")
 
             builder = TowerBuilder(
@@ -254,12 +261,13 @@ def main():
                 positions=positions,
                 stop_event=stop_event,
                 block_size=BLOCK_SIZE,
-                block_count=BLOCK_COUNT,
+                block_count=block_count,
                 approach_height=APPROACH_HEIGHT,
                 velocity=AUTO_VELOCITY,
                 acceleration=AUTO_ACCELERATION,
                 grip_width=gripper_width,
-                pickup_axis=PICKUP_AXIS,
+                pickup_axis=pickup_axis,
+                pickup_direction=pickup_direction,
             )
             print("[AUTO] Rozpoczynam układanie wieży.")
             builder.run()
@@ -339,7 +347,7 @@ def main():
         controller.release(key)
 
     try:
-        print_help()
+        print_help(block_count, pickup_axis, pickup_direction)
         robot.connect()
         gripper.start()
         controller.start()

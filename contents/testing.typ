@@ -1,176 +1,136 @@
 = Plan testowania i walidacji
 
-== Zakres testów
+== Zakres badań
 
-Testy obejmują weryfikację:
-+ Funkcjonalności sterowania chwytakiem (zakresy kątów, precyzja szerokości)
-+ Stabilności komunikacji Bluetooth (utrata pakietów, timeout)
-+ Niezawodności systemu (cykle powtarzalne bez błędów)
-+ Wydajności (czas transferu, opóźnienie odpowiedzi)
+Badania obejmują pomiary samego chwytaka, próby z wybranymi detalami oraz ocenę sekwencji robota. Program przyjmuje nastawy 52--72 mm. W pomiarach wstępnych przed korektą `GRAB 52`--`GRAB 67` dawały rozstaw większy o około 3 mm, dlatego firmware odejmuje 3 mm od zadanej szerokości. Dolny zakres mechaniczny nadal jest ograniczony: przy `GRAB 52` zmierzono 55 mm. Skuteczność korekty należy potwierdzić ponownymi pomiarami. Kostka sześcienna o nominalnym boku 58 mm służy do demonstracji przykładowego zadania robota; wyniki dla tej kostki nie przesądzają o przydatności chwytaka do innych przedmiotów.
 
-== Test 1: Zakres i precyzja ruchu serwa
+Poniższe protokoły zapewniają miejsce na zapisanie nastaw, odczytów, warunków oraz obserwacji z planowanej serii prób fizycznych. Przed rozpoczęciem serii należy ustalić kryteria akceptacji dla badanych parametrów i stosować tę samą procedurę pomiarową w kolejnych powtórzeniach.
 
-=== Cel
-Weryfikacja kalibracji chwytaka w bezpiecznym zakresie rozstawu palców 51--70 mm. Nie testuje się pełnego elektrycznego zakresu 0°--180°, ponieważ mechaniczne ograniczenia orczyków i cięgien mogą doprowadzić do ich uszkodzenia.
+== Test 1: Kalibracja rozstawu palców
 
-=== Procedura
-1. Sprawdzić mocowanie serwa, orczyków i cięgien. Usunąć twardy detal z chwytaka i upewnić się, że nic nie blokuje palców.
-2. Do kalibracji uruchomić sam terminal `python gripper_terminal.py`; nie uruchamiać jednocześnie programu `main.py`, który korzysta z tego samego portu Bluetooth.
-3. Rozpocząć od komendy `GRAB 60`. Następnie zmieniać zadaną szerokość krokami co 1 mm w stronę 70 mm, wrócić do 60 mm, a potem krokami co 1 mm sprawdzić kierunek do 51 mm.
-4. Po każdej komendzie poczekać na zatrzymanie serwa i obserwować mechanizm. Zmierzyć rozstaw palców suwmiarką dopiero po zatrzymaniu, trzymając dłonie poza strefą ruchu.
-5. Przerwać próbę natychmiast, jeśli pojawi się opór, trzask, nadmierne drgania lub uginanie elementów. Nie ponawiać ruchu w kierunku, w którym wystąpił problem; obniżyć odpowiedni limit mechaniczny. Nie wkładać suwmiarki ani palców pomiędzy poruszające się szczęki.
-6. Zapisać zadaną szerokość, zmierzoną szerokość i obserwacje dla każdej pozycji pomiarowej.
+=== Cel i procedura
 
-=== Kryteria akceptacji
-- Ruch pozostaje w zakresie 51--70 mm; nie wysyła się bezpośrednich poleceń ustawiających kąt poza zakresem mechanicznym.
-- Brak trzasków, blokowania, nadmiernych drgań i widocznego uginania orczyków lub cięgien.
-- Rzeczywisty rozstaw jest zgodny z wartością zadaną w granicach tolerancji ustalonej po kalibracji.
-- Pozycja maksymalnego otwarcia nie przekracza 70 mm.
+Test porównuje zadaną szerokość z rozstawem zmierzonym w kilku punktach zakresu po wprowadzeniu korekty firmware. Zmierzony wcześniej zakres mechaniczny nastawy wynosił 52--72 mm; rzeczywisty rozstaw przy dolnej granicy był większy niż zadany.
 
-=== Wyniki (do uzupełnienia po testach)
-```
-Szerokość zadana (mm) | Szerokość zmierzona (mm) | Obserwacje | Status
-----------------------|--------------------------|------------|--------
-51                    | ?                        | ?          |
-55                    | ?                        | ?          |
-60                    | ?                        | ?          |
-65                    | ?                        | ?          |
-70                    | ?                        | ?          |
-```
+*Korekta firmware:* −3 mm od zadanej szerokości, z ograniczeniem nastawy serwa do 52--72 mm. Korekta nie obniża mechanicznego minimum.
 
-== Test 2: Dokładność chwytania
+1. Sprawdzić mocowanie, palce i swobodę ruchu. Wykonać próbę bez detalu, z możliwością przerwania ruchu zgodnie z procedurą stanowiska.
+2. Uruchomić `python gripper_terminal.py` i potwierdzić użycie właściwego portu szeregowego.
+3. Dla każdej wartości z tabeli wysłać komendę `GRAB` z zadaną szerokością. Wykonać pomiary bez wkładania dłoni pomiędzy palce.
+4. Po zatrzymaniu ruchu zmierzyć rozstaw tym samym przyrządem i tą samą metodą. Zapisać rozdzielczość przyrządu oraz odchylenie jako różnicę między rozstawem zmierzonym a zadanym.
+5. Przerwać badanie w razie nietypowego oporu, dźwięku lub oznak kolizji.
 
-=== Cel
-Weryfikacja, że chwytak może precyzyjnie uchwycić obiekty o różnych szerokościach bez upuszczenia.
+=== Protokół pomiaru
 
-=== Procedura
-1. Przygotować obiekty testowe mieszczące się w bezpiecznym zakresie chwytaka, w tym kostkę o boku 58 mm.
-2. Dla każdego obiektu:
-   - Ustawić wartość chwytu mieszczącą się w zakresie 51--70 mm i wysłać komendę `GRAB [szerokość]`.
-   - Sprawdzić chwyt przy małym uniesieniu, bez wkładania dłoni pod detal.
-   - Zwiększać wysokość dopiero po potwierdzeniu stabilnego chwytu.
-3. Powtórzyć próbę dla kostki 58 mm co najmniej 10 razy.
+#table(
+  columns: (auto, auto, auto, 1fr),
+  align: (center, center, center, left),
+  [*Nastawa (mm)*], [*Rozstaw zmierzony (mm)*], [*Odchylenie (mm)*], [*Uwagi*],
+  [52], [], [], [],
+  [57], [], [], [],
+  [62], [], [], [],
+  [67], [], [], [],
+  [72], [], [], [],
+)
 
-=== Kryteria akceptacji
-- Wszystkie detale chwytnięte bez upuszczenia (80% sukcesów dla każdej szerokości)
-- Brak uszkodzeń palców lub detalu
-- Łatwe otwieranie palców komendą RELEASE
+*Pomiary wstępne przed korektą (do porównania):* `GRAB 52` → 55 mm, `GRAB 57` → 60 mm, `GRAB 62` → 65 mm, `GRAB 67` → 70,04 mm, `GRAB 72` i `ZERO` → 72,4 mm. Po wgraniu korekty wpisz do tabeli nowe odczyty. Przy nastawie `GRAB 52` zaobserwowano również możliwość wsunięcia obiektu 55,2 mm; nie jest to pomiar powtarzalności ani dokładności.
 
-=== Wyniki (do uzupełnienia)
-```
-Szerokość (mm) | Chwycenia (10) | Udane (%) | Uwagi
-----------------|---|---|---
-      51        | ? |   |
-      55        | ? |   |
-      58        | ? |   |
-      65        | ? |   |
-      70        | ? |   |
-```
+*Przyrząd i rozdzielczość:* ........................................................\
+*Data i warunki pomiaru:* ........................................................................
 
-== Test 3: Stabilność komunikacji Bluetooth
+== Test 2: Powtarzalność rozstawu
 
-=== Cel
-Weryfikacja, że połączenie Bluetooth jest niezawodne przez 100 cykli bez przerwań lub utraty danych.
+=== Cel i procedura
 
-=== Procedura
-1. Uruchomić terminal Python (`gripper_terminal.py`)
-2. Wysłać 100 komend w pętli:
-   ```bash
-   for i in {1..100}; do
-     echo "GRAB 65" >> commands.txt
-     echo "RELEASE" >> commands.txt
-   done
-   ```
-3. Zaobserwować, czy wszystkie komendy zostały wykonane bez błędów
-4. Zmierzyć czasy odpowiedzi dla każdej komendy
+Test określa, jak powtarzalnie chwytak osiąga zadany rozstaw przy wielokrotnym wydaniu tej samej komendy. Dla nastaw 52, 62 i 72 mm wykonać po 10 cykli. W każdym cyklu otworzyć chwytak komendą `ZERO`, zadać testowaną szerokość komendą `GRAB`, a po zakończeniu ruchu zmierzyć rozstaw. Używać tej samej metody pomiaru, tego samego przyrządu i jednakowego kierunku najazdu na nastawę.
 
-=== Kryteria akceptacji
-- 100% niezawodność (brak timeoutów)
-- Średni czas odpowiedzi $<250$ ms
-- Brak rozłączeń w trakcie testu (pin STATE pozostaje LOW)
+Dla każdej nastawy zapisać wszystkie 10 odczytów, średnią arytmetyczną, odchylenie standardowe próby oraz rozstęp wyników (wartość maksymalna minus minimalna). Przed rozpoczęciem serii należy określić dopuszczalne odchylenie lub kryterium powtarzalności i wpisać je do protokołu.
 
-=== Wyniki (do uzupełnienia)
-```
-Test | Liczba komend | Błędy | Średni czas (ms) | Status
------|---|---|---|---
-  1  | 200 |  ? |  ? |
-  2  | 200 |  ? |  ? |
-  3  | 200 |  ? |  ? |
-```
+=== Protokół pomiarów
 
-== Test 4: Czas przejścia i wydajność
+#table(
+  columns: (auto, 1.8fr, auto, auto, auto),
+  align: (center, center, center, center, center),
+  [*Nastawa (mm)*], [*Odczyty x1--x10 (mm)*], [*Średnia (mm)*], [*Odchylenie standardowe (mm)*], [*Rozstęp (mm)*],
+  [52], [], [], [], [],
+  [62], [], [], [], [],
+  [72], [], [], [], [],
+)
 
-=== Cel
-Zmierzenie czasu wykonania typowych scenariuszy pick-and-place.
+*Przyrząd i rozdzielczość:* ........................................................\
+*Kryterium akceptacji:* ........................................................................\
+*Data i warunki pomiaru:* ........................................................................
 
-=== Procedura
-1. Wykonać cykl: ZERO → GRAB 65 → (pauza 1s) → RELEASE
-2. Zmierzyć całkowity czas od wysłania pierwszej komendy do potwierdzenia ostatniej
-3. Powtórzyć 10 razy i obliczyć średnią
+== Test 3: Masa chwytaka
 
-=== Kryteria akceptacji
-- Cykl pick-and-place $<2$ sekund (bez pauzy)
-- Konsystentność $<±100$ ms między cyklami
+=== Cel i procedura
 
-=== Wyniki (do uzupełnienia)
-```
-Cykl | Czas (s) | Notatki
------|---|---
-  1  |   ?   |
-  2  |   ?   |
-  3  |   ?   |
- ... |   ?   |
- 10  |   ?   |
-Średnia: ?
-```
+Pomiar masy pozwala uwzględnić obciążenie narzędzia przy ocenie konfiguracji robota. Przed ważeniem określić, czy mierzony jest sam chwytak, czy komplet roboczy wraz z adapterem, elementami mocującymi i przewodami. Opisać wybraną konfigurację, użyć wagi o znanej rozdzielczości i wykonać trzy odczyty, za każdym razem zdejmując i ponownie układając zespół na wadze. Jeżeli masa będzie raportowana dla kompletnego narzędzia robota, uwzględnić elementy pozostające na narzędziu podczas pracy.
 
-== Test 5: Bezpieczeństwo --- timeout połączenia
+=== Protokół pomiaru
 
-=== Cel
-Weryfikacja, że w razie utraty połączenia Bluetooth chwytak powraca do bezpiecznej pozycji.
+#table(
+  columns: (1.5fr, auto, auto, auto, auto),
+  align: (center, center, center, center, center),
+  [*Konfiguracja ważona*], [*Pomiar 1 (g)*], [*Pomiar 2 (g)*], [*Pomiar 3 (g)*], [*Średnia (g)*],
+  [Komplet chwytaka w konfiguracji roboczej], [], [], [], [],
+)
 
-=== Procedura
-1. Wysłać komendę `GRAB 65`
-2. Czekać aż chwytak przyjmie pozycję
-3. Fizycznie wyłączyć moduł Bluetooth (odłączyć zasilanie lub opuścić zasięg)
-4. Zaobserwować, czy chwytak powraca do pozycji bezpiecznej (ZERO)
-5. Ponownie sparować i wysłać RELEASE
+*Waga i rozdzielczość:* ........................................................................\
+*Uwzględnione elementy:* ........................................................................\
+*Data pomiaru:* ........................................................................
 
-=== Kryteria akceptacji
-- Chwytak nie uszkadza się w wyniku braku zasilania
-- Po przywróceniu połączenia system jest gotowy do nowych komend
-- Dioda LED miga (brak połączenia)
+== Test 4: Utrzymanie detalu
 
-=== Wyniki (do uzupełnienia)
-```
-Test | Wynik | Status
------|---|---
-Timeout 1 | Chwytak zwolnił (TAK/NIE) |
-Timeout 2 | Możliwość reconnectu (TAK/NIE) |
-```
+=== Cel i procedura
 
-== Test 6: Ręczne budowanie wieży z trzech kostek
+Ocenić utrzymanie kostki demonstracyjnej o nominalnym boku 58 mm podczas kontrolowanego podniesienia. Dla innych przedmiotów wykonać odrębne serie, zapisując ich wymiary, masę i sposób kontaktu z palcami. Próbę rozpocząć na małej wysokości. Przed serią ustalić liczbę cykli, warunki ruchu oraz kryterium zaliczenia.
 
-=== Cel
-Weryfikacja powtarzalnego przenoszenia kostek o nominalnym boku 58 mm i ręcznego ułożenia wieży z trzech elementów.
+=== Protokół wyników
 
-=== Procedura
-1. Uruchomić program `main.py` i sprawdzić połączenie z robotem oraz chwytakiem.
-2. Umieścić jedną kostkę w wyznaczonym miejscu pobrania.
-3. Za pomocą klawiatury ustawić chwytak, pobrać kostkę, przenieść ją i odłożyć w miejscu budowania wieży.
-4. Po każdym cyklu umieścić następną kostkę w tym samym miejscu pobrania.
-5. Powtarzać cykl do uzyskania trzech warstw; obserwować stabilność chwytu i ułożenie każdej kostki.
+#table(
+  columns: (auto, auto, auto, auto, 1fr),
+  align: (center, center, center, center, left),
+  [*Obiekt*], [*Nastawa (mm)*], [*Liczba prób*], [*Udane chwyty*], [*Upuszczenia, uszkodzenia i uwagi*],
+  [], [], [], [], [],
+)
 
-=== Kryteria akceptacji
-- Wszystkie trzy kostki przeniesione bez upuszczenia ani kolizji.
-- Wieża pozostaje stabilna po odłożeniu trzeciej kostki.
-- Nominalna wysokość wieży wynosi 174 mm; wynik pomiaru i odchylenia należy zapisać.
-- Powtórzyć próbę co najmniej 10 razy i odnotować nieudane cykle.
+== Test 5: Komunikacja szeregowa Bluetooth
 
-== Raport końcowy
+Sprawdzić, czy terminal przekazuje komendy do firmware i czy odpowiedzi są odbierane. Wysłać ustaloną sekwencję obejmującą `STATUS`, `GRAB 58` i `RELEASE`, powtórzyć ją uzgodnioną liczbę razy oraz zapisać brakujące i błędne odpowiedzi, rozłączenia i czasy odpowiedzi. Wynik opisać wraz z użytym modułem, portem i warunkami połączenia.
 
-Po ukończeniu wszystkich testów należy:
-1. Zebrać wyniki w tabeli porównawczej
-2. Zidentyfikować wszelkie anomalie lub obszary do poprawy
-3. Dokumentować wszelkie modyfikacje kodu, które były konieczne
-4. Sformułować wnioski dotyczące przydatności rozwiązania do ręcznego i automatycznego procesu pick-and-place
+=== Protokół wyników
+
+#table(
+  columns: (auto, auto, auto, auto, 1fr),
+  align: (center, center, center, center, left),
+  [*Liczba komend*], [*Brak odpowiedzi*], [*Błędne odpowiedzi*], [*Rozłączenia*], [*Uwagi / czasy*],
+  [], [], [], [], [],
+)
+
+== Test 6: Zachowanie przy utracie komunikacji
+
+Firmware nie implementuje timeoutu ani automatycznego ruchu do pozycji otwartej przy utracie Bluetooth. Ewentualną obserwację zachowania należy wykonać bez detalu, przy zabezpieczonym i nieruchomym stanowisku, zgodnie z procedurą laboratorium. W protokole zapisać warunki przerwania łączności i zaobserwowaną reakcję; nie interpretować polecenia otwarcia jako funkcji bezpieczeństwa.
+
+== Test 7: Ręczne przenoszenie detalu
+
+Zweryfikować ręczny cykl pobrania, transportu i odłożenia. Operator steruje robotem klawiaturą, a komendami chwytaka steruje osobno. Po każdym cyklu odnotować utrzymanie obiektu, poprawność odłożenia, ewentualną kolizję i widoczne uszkodzenia. Przy serii z kostkami kolejne sztuki są ręcznie ustawiane w tej samej pozycji pobrania.
+
+=== Protokół wyników
+
+#table(
+  columns: (auto, auto, auto, 1fr),
+  align: (center, center, center, left),
+  [*Numer cyklu*], [*Wynik chwytu*], [*Wynik odłożenia*], [*Uwagi*],
+  [], [], [], [],
+)
+
+== Test 8: Sekwencja automatyczna
+
+Tryb automatyczny przyjmuje bazową pozycję pobrania i odłożenia oraz tworzy kolejne pozycje przez przesunięcia zapisane w kodzie: pobranie co 58 mm w skonfigurowanej osi i kierunku, a odłożenie co 58 mm w osi Z. Przed próbą zweryfikować zapisane pozycje i trajektorię bez detali, a następnie przeprowadzić serię z detalami zgodnie z procedurą stanowiska. Sekwencja nie wykrywa obecności kostki ani błędnego ułożenia.
+
+Do protokołu wpisać konfigurację osi i kierunku pobrania, pozycje bazowe, liczbę cykli, wynik każdego cyklu oraz przerwania. Ocenę oprzeć na zapisach z fizycznych prób i nie wyciągać wniosków o stabilności stosu wyłącznie z testów automatycznych kodu.
+
+== Opracowanie wyników
+
+Wyniki należy przedstawić wraz z konfiguracją chwytaka, przyrządami, rozdzielczością pomiaru, liczbą powtórzeń i warunkami stanowiska. Dla serii pomiarów rozstawu podać średnią, odchylenie standardowe i rozstęp; dla prób chwytania zestawić liczbę udanych cykli z liczbą wszystkich prób. Oddzielić wartości zmierzone od kryteriów akceptacji i wniosków. Takie zestawienie pozwoli ocenić powtarzalność, przydatność dla badanych obiektów oraz ograniczenia wynikające z uzyskanych danych.

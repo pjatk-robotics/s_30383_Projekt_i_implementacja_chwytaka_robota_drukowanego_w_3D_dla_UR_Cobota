@@ -6,7 +6,7 @@ W rozdziale przedstawiono interakcje operatora z robotem UR Cobot i chwytakiem. 
 
 *Aktor główny:* Operator stanowiska.
 
-*Warunek początkowy:* Robot i chwytak są uruchomione, stanowisko jest wolne od przeszkód, a pojedyncza kostka znajduje się w wyznaczonym miejscu pobrania. Kostka jest sześcianem o nominalnym boku 58 mm.
+*Warunek początkowy:* Robot i chwytak są uruchomione, stanowisko jest wolne od przeszkód, a detal znajduje się w wyznaczonym miejscu pobrania. W scenariuszu demonstracyjnym jest to kostka sześcienna o nominalnym boku 58 mm; kostka pokazuje działanie robota i nie stanowi jedynego przedmiotu, do którego przeznaczono chwytak. Program przyjmuje nastawy szerokości 52--72 mm; przydatność chwytaka do konkretnego detalu zależy także od jego geometrii i stabilności.
 
 *Scenariusz podstawowy:*
 1. Operator uruchamia program sterujący i upewnia się, że robot oraz chwytak są gotowe do pracy.
@@ -17,15 +17,15 @@ W rozdziale przedstawiono interakcje operatora z robotem UR Cobot i chwytakiem. 
 6. Jeżeli wieża nie ma jeszcze trzech elementów, operator umieszcza następną kostkę w tym samym miejscu pobrania i powtarza kroki 2--5.
 7. Po odłożeniu trzeciej kostki operator kończy cykl.
 
-*Rezultat:* Trzy kostki tworzą wieżę o nominalnej wysokości 174 mm, mierzonej od podłoża do górnej powierzchni. Położenie każdej kolejnej warstwy operator kontroluje podczas sterowania robotem.
+*Rezultat oczekiwany:* W demonstracji po trzech cyklach trzy kostki powinny tworzyć wieżę o nominalnej wysokości 174 mm (3 × 58 mm), o ile ich rzeczywiste wymiary odpowiadają wartości nominalnej. Kostki służą do pokazania przykładowego zadania robota. Stabilność i dokładność ułożenia nie zostały potwierdzone samym opisem przypadku użycia.
 
-*Ograniczenia:* Stanowisko nie wykorzystuje czujnika do wykrywania kostki ani pomiaru wysokości stosu. Wymiary 58 mm są wartością nominalną, dlatego dokładność zależy od poprawnego ustawienia robota, wymiarów rzeczywistych kostek i kontroli operatora.
+*Ograniczenia:* Stanowisko nie wykorzystuje czujnika do wykrywania detalu ani pomiaru wysokości stosu. Wymiar 58 mm jest wartością nominalną kostek demonstracyjnych, dlatego dokładność zależy od poprawnego ustawienia robota, rzeczywistych wymiarów kostek i kontroli operatora. Inne przedmioty mogą wymagać odrębnego doboru szerokości i potwierdzenia chwytu.
 
 == UC-02: Zapis pozycji roboczych
 
 *Aktor główny:* Operator.
 
-*Warunek początkowy:* Robot jest połączony, a operator może bezpiecznie ustawić TCP w wymaganej pozycji.
+*Warunek początkowy:* Robot jest połączony, a operator może ustawić TCP w wymaganej pozycji zgodnie z procedurą stanowiska.
 
 *Scenariusz podstawowy:*
 1. Operator ustawia chwytak w bazowej pozycji pobrania, w której ma być uchwycona kostka.
@@ -46,9 +46,9 @@ W rozdziale przedstawiono interakcje operatora z robotem UR Cobot i chwytakiem. 
 1. Program terminala wyszukuje port szeregowy Bluetooth i nawiązuje połączenie.
 2. Program sterujący wysyła do chwytaka komendę otwarcia, zamknięcia albo ustawienia szerokości.
 3. Moduł Bluetooth przekazuje komendę do mikrokontrolera.
-4. Mikrokontroler ustawia serwomechanizm w zadanej pozycji.
+4. Firmware interpretuje komendę i ustawia lub zmienia pozycję serwomechanizmu.
 
-*Rezultat:* Operator może sterować palcami chwytaka z poziomu programu.
+*Rezultat:* Operator może wysyłać komendy sterujące z terminala. Raport `STATUS` zawiera zapamiętany kąt i zadaną szerokość; firmware nie raportuje pomiaru rzeczywistego rozstawu ani stanu połączenia Bluetooth.
 
 == UC-04: Uruchomienie stanowiska
 
@@ -59,9 +59,9 @@ W rozdziale przedstawiono interakcje operatora z robotem UR Cobot i chwytakiem. 
 *Scenariusz podstawowy:*
 1. Operator uruchamia program Python.
 2. Program nawiązuje połączenie z robotem i uruchamia terminal komunikacji z chwytakiem.
-3. Operator sprawdza gotowość systemu i wykonuje ostrożny ruch testowy z klawiatury.
+3. Operator sprawdza połączenie z robotem i uruchomienie terminala chwytaka, a następnie weryfikuje ruch zgodnie z procedurą stanowiska.
 
-*Rezultat:* Stanowisko jest gotowe do ręcznego przenoszenia kostek.
+*Rezultat:* Program oczekuje na polecenia. Gotowość mechaniczna chwytaka i bezpieczeństwo ruchu wymagają odrębnego sprawdzenia przez operatora.
 
 == UC-05: Wyłączenie stanowiska
 
@@ -72,10 +72,10 @@ W rozdziale przedstawiono interakcje operatora z robotem UR Cobot i chwytakiem. 
 *Scenariusz podstawowy:*
 1. Operator otwiera chwytak.
 2. Operator kończy działanie programu.
-3. Program zatrzymuje robota, wysyła komendę bezpiecznego otwarcia chwytaka i zamyka połączenia.
+3. Program zatrzymuje sterowanie ruchem, wysyła komendę `ZERO` do chwytaka i zamyka połączenia.
 
-*Rezultat:* Robot i chwytak są zatrzymane, a stanowisko może zostać wyłączone.
+*Rezultat:* Program wysyła polecenie przejścia do zaprogramowanego kąta otwarcia i kończy połączenia. Nie należy traktować tego polecenia jako funkcji bezpieczeństwa ani jako potwierdzenia, że chwytak osiągnął pozycję.
 
 == Tryb automatycznego układania
 
-Program udostępnia także klawisz `1`, który uruchamia zaprogramowaną sekwencję trzech pobrań i odłożeń. W obecnej implementacji przyjmuje ona, że kostki oczekują w trzech pozycjach pobrania oddalonych od siebie o 58 mm wzdłuż skonfigurowanej osi. Nie zatrzymuje się po każdej kostce, aby operator mógł uzupełnić jedno, wspólne miejsce pobrania. Scenariusz z ręcznym podstawianiem kolejnych kostek opisany w UC-01 realizuje się zatem przez sterowanie klawiaturą.
+Program udostępnia klawisz `1`, który domyślnie uruchamia trzy kolejne cykle pobrania i odłożenia. Pozycje pobrania są przesuwane o wielokrotność 58 mm w skonfigurowanej osi i kierunku; pozycje odłożenia są przesuwane w osi Z. Sekwencja nie czeka na ręczne uzupełnienie jednej wspólnej pozycji pobrania. Dla pojedynczej kostki podawanej za każdym razem w to samo miejsce należy użyć sterowania ręcznego.

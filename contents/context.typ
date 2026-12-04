@@ -1,19 +1,31 @@
 = Kontekst projektu
 
-Projekt dotyczy efektora końcowego dla robota współpracującego UR Cobot, wykorzystywanego do manipulacji detalami o określonym zakresie wymiarów i masy. W środowisku przemysłowym rozwiązanie musi łączyć bezpieczeństwo współpracy z człowiekiem, powtarzalność chwytu oraz niski koszt utrzymania.
+Rozdział przedstawia kontekst, w którym należy rozpatrywać projektowany chwytak oraz demonstracyjne stanowisko z cobotem Universal Robots. Chwytak jest narzędziem końcowym robota: polecenie ruchu manipulatora samo nie określa, czy przedmiot zostanie poprawnie uchwycony ani utrzymany. Wynik zależy między innymi od geometrii palców, położenia kontaktu, kształtu i masy przedmiotu, dokładności pozycjonowania oraz właściwości mechanicznych konstrukcji. Te zagadnienia są analizowane w literaturze dotyczącej modelowania manipulacji i syntezy chwytów @Mason2001 @Murray1994 @BicchiKumar2000 @Bohg2014 @RoaSuarez2015.
 
-Technologia druku 3D FDM pozwala szybko przechodzić od koncepcji do prototypu i iteracyjnie poprawiać geometrię chwytaka. Jednocześnie nakłada ograniczenia materiałowe i wytrzymałościowe, które należy uwzględnić już na etapie projektowania.
+W repozytorium znajdują się modelowane widoki konstrukcji, firmware oraz program sterujący i testy wybranych funkcji automatyzacji. Program przyjmuje nastawy szerokości chwytu 52--72 mm; dokładność rzeczywistego rozstawu i stabilność chwytu należy potwierdzić pomiarami. Kostki o nominalnym boku 58 mm są detalem demonstracyjnym, którego wymiar służy do obliczania odstępów i wysokości w sekwencji układania. Przydatność innych przedmiotów zależy od tego, czy geometria zapewnia stabilny kontakt z palcami; sama szerokość nie przesądza o przydatności obiektu.
 
-== Uwarunkowania techniczne
+Pomiary rozstawu palców stanowią podstawę kalibracji. W dalszej części pracy przygotowano protokoły dokumentowania serii pomiarów powtarzalności oraz masy zespołu chwytaka, a także prób chwytania i przenoszenia. W każdym przypadku wynik należy podać wraz z konfiguracją urządzenia, użytym przyrządem i warunkami badania, aby można było odnieść wnioski do konkretnej serii prób.
 
-Przy projektowaniu chwytaka uwzględniono:
-- interfejs mechaniczny kompatybilny z kołnierzem robota lub adapterem stanowiska,
-- zakres siły chwytu wystarczający do stabilnego podnoszenia detalu,
-- ograniczenie masy chwytaka, aby nie pogarszać dynamiki ruchu robota,
-- możliwość szybkiego serwisowania i wymiany elementów eksploatacyjnych.
+== Manipulator i zadanie chwytania
+
+Manipulator przemysłowy realizuje ruch narzędzia w przestrzeni na podstawie konfiguracji przegubów i zadanych pozycji. Zależności kinematyczne, planowanie ruchu i sterowanie stanowią odrębne zagadnienia od samego chwytu, ale wpływają na możliwość doprowadzenia palców do przedmiotu i odłożenia go w wymaganym miejscu @Siciliano2009 @Craig2018 @LynchPark2017. W niniejszym projekcie pozycje TCP mogą być zapisane przez operatora, a sekwencja demonstracyjna oblicza kolejne położenia na podstawie zadanego wymiaru kostki. Program nie wykorzystuje czujnika do wykrywania przedmiotu, pomiaru jego położenia ani kontroli poprawności chwytu.
+
+Chwyt dwupalczasty jest przykładem chwytu opierającego się na kontaktach po przeciwnych stronach przedmiotu. W analizie chwytu rozpatruje się między innymi rozmieszczenie kontaktów, odporność na zakłócenia oraz miary jakości chwytu; samo osiągnięcie zadanej pozycji napędu nie stanowi pomiaru tych wielkości @FerrariCanny1992 @Cutkosky1989 @BicchiKumar2000 @RoaSuarez2015. Program przyjmuje nastawy szerokości 52--72 mm, natomiast dokładność rozstawu, powtarzalność oraz stabilność chwytu należy ocenić w seriach prób.
+
+== Wytwarzanie elementów metodą druku 3D
+
+Druk 3D wytwarza element przez stopniowe dodawanie materiału; terminologia i kategorie procesów są ujęte w ISO/ASTM 52900 @ISOASTM52900. Projektowanie pod wytwarzanie addytywne obejmuje dobór orientacji, podparć i cech geometrii z uwzględnieniem ograniczeń konkretnego procesu @ISOASTM52910 @Gibson2021. W przypadku metody FDM właściwości wydruku mogą zależeć od orientacji, parametrów procesu, materiału i kierunku obciążenia. Badania nad elementami z ABS i PLA opisują takie zależności, jednak ich wartości nie mogą być bezpośrednio przypisane elementom niniejszego chwytaka bez znajomości materiału, parametrów druku i geometrii @Ahn2002 @Chacon2017 @Raut2014. Przeglądy materiałów i metod druku wskazują ponadto na znaczne zróżnicowanie właściwości pomiędzy technologiami i tworzywami @Ngo2018 @Dizon2018.
+
+Ocena nośności i trwałości wydrukowanych części powinna uwzględniać zastosowany materiał, ustawienia procesu, orientację wydruku, kontrolę wymiarów oraz wyniki prób obciążeniowych. Parametry opisane w literaturze stanowią podstawę do zaplanowania takiej oceny, lecz dla projektowanego chwytaka należy je interpretować wraz z danymi z jego własnego procesu wykonania @ISOASTM52910.
+
+== Uwarunkowania projektowe i weryfikacja
+
+W praktycznym doborze obiektu należy oprócz jego szerokości uwzględnić kształt, powierzchnię, masę, sztywność, położenie oraz drogę transportu. Kostka 58 mm jest przykładem demonstracyjnym dogodnym do wyznaczania nominalnego odstępu pomiędzy pozycjami w sekwencji i wysokości układanego stosu. Wymiary z kodu nie uwzględniają tolerancji wykonania kostek ani błędów pozycjonowania; rzeczywiste wyniki prób należy opisać wraz z pomiarami i warunkami stanowiska.
+
+Weryfikacja zakresu ruchu wymaga porównania nastawy szerokości z pomiarem rozstawu palców. Weryfikacja chwytu wymaga określenia badanego przedmiotu, liczby powtórzeń, warunków podnoszenia i kryterium zaliczenia. Próby całego stanowiska powinny oddzielnie ocenić tor ruchu, powtarzalność pozycjonowania, zachowanie podczas przenoszenia oraz zatrzymanie po przerwaniu cyklu. Normy dotyczące parametrów robotów, zasad oceny ryzyka i układów sterowania bezpieczeństwa mogą stanowić punkt odniesienia przy planowaniu takich ocen, lecz ich przywołanie nie oznacza certyfikacji projektu @ISO9283 @ISO12100 @ISO13849 @IEC60204.
 
 == Rozwiązania pokrewne i alternatywy
 
-Alternatywą dla projektu są chwytaki pneumatyczne i elektryczne dostępne komercyjnie. Zapewniają one wysoką niezawodność, jednak zwykle wiążą się z większym kosztem zakupu oraz mniejszą elastycznością modyfikacji geometrii pod nietypowy detal.
+W zastosowaniach robotycznych stosuje się między innymi chwytaki mechaniczne, podciśnieniowe i magnetyczne. Dobór zależy od cech przenoszonego obiektu i zadania; literatura o chwytaniu opisuje różne strategie kontaktu i sposoby oceny jakości chwytu @BicchiKumar2000 @Bohg2014 @RoaSuarez2015. Chwytak mechaniczny z dwoma palcami jest właściwy do rozpatrzenia, gdy można uzyskać stabilny kontakt po obu stronach przedmiotu. Nie jest jednak właściwym rozwiązaniem dla każdego kształtu, materiału i procesu.
 
-Podejście oparte na druku 3D stanowi kompromis: pozwala szybciej dostosować konstrukcję do procesu, ale wymaga świadomego doboru materiału, orientacji druku i geometrii krytycznych stref obciążenia.
+Porównanie rozwiązań dla konkretnego zadania powinno uwzględniać zgodność chwytaka z geometrią przedmiotu, zakres pracy, masę narzędzia, wymagany czas cyklu, sposób integracji i koszt. Przyjęcie wspólnych kryteriów pozwala zestawiać rozwiązania na podstawie ich dokumentacji i wyników prób, bez zakładania z góry przewagi określonej technologii.

@@ -2,29 +2,17 @@
 
 == Cel użycia narzędzi AI
 
-Narzędzia AI były wykorzystywane wyłącznie pomocniczo podczas redakcji pracy inżynierskiej, tj. do porządkowania struktury rozdziałów, korekty językowej oraz parafrazowania fragmentów opisowych.
+Podczas aktualizacji dokumentacji narzędzie AI wykorzystano pomocniczo do porównania opisów z kodem w repozytorium, wskazania rozbieżności, redakcji tekstu oraz wyszukania i sformatowania źródeł bibliograficznych. Zmiany wymagają weryfikacji i zatwierdzenia przez autora przed złożeniem pracy.
 
 == Zakres użycia
 
-AI nie było wykorzystywane do tworzenia kluczowych treści merytorycznych pracy, w szczególności:
-- założeń projektowych,
-- opisu konstrukcji chwytaka,
-- decyzji inżynierskich dotyczących doboru komponentów,
-- analizy wyników testów,
-- wniosków końcowych.
+W tej aktualizacji AI wykorzystano do przygotowania empirycznej korekty kalibracyjnej firmware na podstawie pomiarów przekazanych przez autora, porównania opisów z kodem oraz redakcji dokumentacji. AI nie wykonywało pomiarów fizycznych ani nie formułowało wniosków z nieprzeprowadzonych testów. Korektę i opisy należy zweryfikować oraz zatwierdzić przed złożeniem pracy. Raport nie opisuje ewentualnych wcześniejszych użyć narzędzi AI; autor powinien go uzupełnić, jeśli takie użycia miały miejsce.
 
-AI nie było używane do projektowania modelu CAD w Fusion ani do tworzenia kodu sterującego.
-
-== Przykładowe zastosowania
-
-Przykładowe obszary, w których korzystano ze wsparcia AI:
-- propozycje bardziej formalnych sformułowań w języku polskim,
-- uporządkowanie kolejności podrozdziałów,
-- skracanie zbyt rozbudowanych zdań bez zmiany ich znaczenia.
+W ramach tej aktualizacji AI nie było używane do projektowania modelu CAD w Fusion ani do wykonywania pomiarów fizycznych.
 
 == Wkład własny autora
 
-Całość części projektowej i technicznej została opracowana samodzielnie przez autora. Wszystkie treści wygenerowane lub zmodyfikowane przy wsparciu AI zostały zweryfikowane, poprawione i zatwierdzone przez autora przed włączeniem do dokumentu.
+Autor odpowiada za weryfikację merytoryczną i zatwierdzenie treści przed złożeniem pracy. W szczególności należy potwierdzić dane sprzętowe, wyniki badań, poprawność cytowań oraz zgodność raportu z całością wykorzystania AI.
 
 == Oświadczenie
 

@@ -5,8 +5,8 @@ import time
 import sys
 
 BAUD = 9600
-MIN_WIDTH = 51.0
-MAX_WIDTH = 70.0
+MIN_WIDTH = 52.0
+MAX_WIDTH = 72.0
 PORT_HINTS = ["JDY", "SPP", "Bluetooth", "bluetooth"]
 
 running = True
@@ -41,13 +41,13 @@ def validate_command(cmd):
     command = parts[0].upper()
     if command == "WIDTH":
         if len(parts) != 2:
-            print("Użycie: WIDTH <szerokość>, zakres: 51-70 mm")
+            print("Użycie: WIDTH <szerokość>, zakres: 52-72 mm")
             return False
     elif command == "GRAB":
         if len(parts) == 1:
             return True
         if len(parts) != 2:
-            print("Użycie: GRAB [szerokość], zakres: 51-70 mm")
+            print("Użycie: GRAB [szerokość], zakres: 52-72 mm")
             return False
     else:
         return True
@@ -67,7 +67,7 @@ def validate_command(cmd):
 def main():
     global running
 
-    #port = 'COM9'
+    #port = 'COM4'
     port = find_port()
     if not port:
         print("Nie znaleziono portu Bluetooth.")

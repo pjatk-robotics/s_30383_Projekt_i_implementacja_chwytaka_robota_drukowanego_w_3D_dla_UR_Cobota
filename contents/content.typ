@@ -2,14 +2,9 @@
 
 W tym rozdziale opisano właściwą realizację projektu: od modelu CAD, przez proces druku, aż po uruchomienie na stanowisku z robotem.
 
-== Projekt mechaniczny chwytaka
+== Model mechaniczny chwytaka
 
-Chwytak zaprojektowano jako konstrukcję dwupalcową. Model CAD opracowano w środowisku Fusion, a cały proces projektowy rozpoczęto od analizy geometrii detalu oraz wyznaczenia stref kontaktu palców. Na tej podstawie przygotowano model 3D korpusu, palców i elementów mocujących z uwzględnieniem:
-- kierunków przenoszenia obciążeń,
-- miejsc mocowania do adaptera robota,
-- możliwości szybkiej wymiany elementów kontaktowych,
-- minimalizacji masy przy zachowaniu sztywności.
-Poniższe ilustracje przedstawiają widoki modelu chwytaka opracowanego w Fusion i dokumentują finalną geometrię: pełny zespół, bazę główną oraz zestaw palców.
+Model CAD przedstawia chwytak dwupalcowy, jego bazę oraz palce. Poniższe ilustracje dokumentują geometrię modelu w widokach zespołu i poszczególnych części. Nie zastępują rysunków wykonawczych, obliczeń wytrzymałościowych ani pomiarów wykonanego prototypu.
 #figure(
   caption: [Widok ogólny modelu chwytaka -- ujęcie 1 (całość zespołu).]
 )[
@@ -75,4 +70,4 @@ Poniższe ilustracje przedstawiają widoki modelu chwytaka opracowanego w Fusion
 )[
   #image("assets/images/model/fingers4.png", width: 80%)
 ]
-W scenariuszu integracyjnym chwytak współpracuje z kostkami sześciennymi o nominalnym boku 58 mm. Wymiar ten służy do określenia rozstawu kolejnych punktów pobrania oraz wysokości warstw wieży. Ponieważ stanowisko nie ma czujnika do pomiaru kostki ani kontroli położenia stosu, rzeczywistą zdolność chwytania kostek oraz dokładność układania należy potwierdzić próbami na fizycznym stanowisku.
+Kostki sześcienne o nominalnym boku 58 mm są elementami demonstracyjnymi używanymi do pokazania wybranych ruchów robota i przykładowej sekwencji układania. Wymiar ten służy do obliczania przesunięć w tej sekwencji. Program przyjmuje nastawy szerokości 52--72 mm, a kostki nie stanowią jedynego przewidzianego przedmiotu chwytania. Program nie mierzy detalu ani położenia stosu, dlatego utrzymanie innych obiektów i dokładność układania należy ocenić w próbach opisanych w dalszej części pracy.
