@@ -2,7 +2,7 @@
 
 == Architektura
 
-Firmware w `arduino/arduino.ino` steruje serwomechanizmem i interpretuje tekstowe komendy zakończone znakiem nowej linii. Kod używa biblioteki `SoftwareSerial` do komunikacji szeregowej przez piny cyfrowe @ArduinoSoftwareSerial. W tej wersji firmware przypisano komunikację do pinów 2 i 3, sygnał serwa do pinu 10, a diodę LED do pinu 13.
+Firmware w `arduino/arduino.ino` steruje serwomechanizmem i interpretuje tekstowe komendy zakończone znakiem nowej linii. Kod używa biblioteki `SoftwareSerial` do komunikacji szeregowej przez piny cyfrowe @ArduinoSoftwareSerial oraz dołącza `PWMServo.h` do sterowania serwomechanizmem. W tej wersji firmware przypisano komunikację do pinów 2 i 3, sygnał serwa do pinu 10, a diodę LED do pinu 13. Zgodnie z informacją autora stanowiska zastosowano mikrokontroler ATmega328P, przetwornicę LM2596, serwomechanizm MG-996R i moduł Bluetooth SPP-C (zamiennik HC-05/HC-06). Według przekazanych danych moduł obsługuje Bluetooth 3.0 BR oraz Bluetooth 4.0 BLE; repozytorium nie zawiera dokumentacji producenta potwierdzającej tę specyfikację. Nie podano również wersji biblioteki `PWMServo`, dlatego nie przypisano urządzeniom innych parametrów katalogowych.
 
 == Konfiguracja i protokół
 

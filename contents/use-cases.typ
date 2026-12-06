@@ -1,6 +1,6 @@
 = Przypadki użycia
 
-W rozdziale przedstawiono interakcje operatora z robotem UR Cobot i chwytakiem. W opisanym stanowisku operator steruje robotem z klawiatury, a chwytak jest obsługiwany przez program Python komunikujący się z modułem Bluetooth.
+W rozdziale przedstawiono interakcje operatora z robotem UR Cobot i chwytakiem. Kod programu przewiduje sterowanie robotem z klawiatury i komunikację szeregową chwytaka przez Bluetooth. Według informacji autora stanowiska zastosowano moduł SPP-C, opisywany jako zamiennik HC-05/HC-06.
 
 == UC-01: Ręczne przenoszenie kostki i budowanie wieży
 
@@ -40,7 +40,7 @@ W rozdziale przedstawiono interakcje operatora z robotem UR Cobot i chwytakiem. 
 
 *Aktor główny:* Operator.
 
-*Warunek początkowy:* Chwytak jest zasilony, a moduł Bluetooth jest sparowany z komputerem sterującym.
+*Warunek początkowy:* Chwytak jest zasilony, a moduł SPP-C jest sparowany z komputerem sterującym.
 
 *Scenariusz podstawowy:*
 1. Program terminala wyszukuje port szeregowy Bluetooth i nawiązuje połączenie.

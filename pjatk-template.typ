@@ -396,6 +396,7 @@
 
     bibliography(
         "references.bib",
+        title: [Bibliografia],
         style: "ieee",
     )
 

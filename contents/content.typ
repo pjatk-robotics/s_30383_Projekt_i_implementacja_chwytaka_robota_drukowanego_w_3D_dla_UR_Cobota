@@ -1,6 +1,6 @@
 = Implementacja i wyniki
 
-W tym rozdziale opisano właściwą realizację projektu: od modelu CAD, przez proces druku, aż po uruchomienie na stanowisku z robotem.
+W tym rozdziale przedstawiono widoki modelu CAD oraz implementację oprogramowania stanowiska. Repozytorium nie zawiera natywnego pliku CAD ani zapisu parametrów i przebiegu druku, dlatego nie opisano procesu wykonania prototypu.
 
 == Model mechaniczny chwytaka
 

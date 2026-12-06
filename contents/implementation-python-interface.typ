@@ -6,6 +6,8 @@ Program `main.py` koordynuje sterowanie robotem i chwytakiem. Sterowanie ręczne
 
 Warstwa `cobot/ur.py` wysyła polecenia ruchu robota i odczytuje pozycję TCP. Pozycje zapisane klawiszami `P` i `O` są przechowywane w `positions.json`.
 
+W konfiguracji programu wpisano model `UR7e`, ale repozytorium nie potwierdza modelu fizycznie użytego robota ani wersji PolyScope. Z tego powodu praca nie podaje parametrów obciążenia narzędzia ani ustawień TCP jako zweryfikowanych danych stanowiska.
+
 == Sterowanie z klawiatury
 
 #table(

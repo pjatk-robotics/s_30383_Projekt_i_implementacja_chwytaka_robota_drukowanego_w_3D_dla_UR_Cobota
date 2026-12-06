@@ -2,7 +2,7 @@
 
 == Zakres badań
 
-Badania obejmują pomiary samego chwytaka, próby z wybranymi detalami oraz ocenę sekwencji robota. Program przyjmuje nastawy 52--72 mm. W pomiarach wstępnych przed korektą `GRAB 52`--`GRAB 67` dawały rozstaw większy o około 3 mm, dlatego firmware odejmuje 3 mm od zadanej szerokości. Dolny zakres mechaniczny nadal jest ograniczony: przy `GRAB 52` zmierzono 55 mm. Skuteczność korekty należy potwierdzić ponownymi pomiarami. Kostka sześcienna o nominalnym boku 58 mm służy do demonstracji przykładowego zadania robota; wyniki dla tej kostki nie przesądzają o przydatności chwytaka do innych przedmiotów.
+Badania obejmują pomiary samego chwytaka, próby z wybranymi detalami oraz ocenę sekwencji robota. Program przyjmuje nastawy 52--72 mm. W dokumencie zapisano wstępne odczyty przed korektą: dla `GRAB 52`--`GRAB 67` rozstaw był większy o około 3 mm, a przy `GRAB 52` wynosił 55 mm. Pomiary te wykonano suwmiarką. Na ich podstawie firmware odejmuje 3 mm od zadanej szerokości, ale dolne ograniczenie mechaniczne pozostaje aktywne. Repozytorium nie zawiera surowych zapisów ani daty tych pomiarów; należy je traktować jako niezweryfikowane odczyty wstępne autora, a skuteczność korekty potwierdzić ponowną serią. Kostka sześcienna o nominalnym boku 58 mm służy do demonstracji przykładowego zadania robota; wyniki dla tej kostki nie przesądzają o przydatności chwytaka do innych przedmiotów.
 
 Poniższe protokoły zapewniają miejsce na zapisanie nastaw, odczytów, warunków oraz obserwacji z planowanej serii prób fizycznych. Przed rozpoczęciem serii należy ustalić kryteria akceptacji dla badanych parametrów i stosować tę samą procedurę pomiarową w kolejnych powtórzeniach.
 
@@ -17,7 +17,7 @@ Test porównuje zadaną szerokość z rozstawem zmierzonym w kilku punktach zakr
 1. Sprawdzić mocowanie, palce i swobodę ruchu. Wykonać próbę bez detalu, z możliwością przerwania ruchu zgodnie z procedurą stanowiska.
 2. Uruchomić `python gripper_terminal.py` i potwierdzić użycie właściwego portu szeregowego.
 3. Dla każdej wartości z tabeli wysłać komendę `GRAB` z zadaną szerokością. Wykonać pomiary bez wkładania dłoni pomiędzy palce.
-4. Po zatrzymaniu ruchu zmierzyć rozstaw tym samym przyrządem i tą samą metodą. Zapisać rozdzielczość przyrządu oraz odchylenie jako różnicę między rozstawem zmierzonym a zadanym.
+4. Po zatrzymaniu ruchu zmierzyć rozstaw suwmiarką. Zapisać odchylenie jako różnicę między rozstawem zmierzonym a zadanym.
 5. Przerwać badanie w razie nietypowego oporu, dźwięku lub oznak kolizji.
 
 === Protokół pomiaru
@@ -33,9 +33,9 @@ Test porównuje zadaną szerokość z rozstawem zmierzonym w kilku punktach zakr
   [72], [], [], [],
 )
 
-*Pomiary wstępne przed korektą (do porównania):* `GRAB 52` → 55 mm, `GRAB 57` → 60 mm, `GRAB 62` → 65 mm, `GRAB 67` → 70,04 mm, `GRAB 72` i `ZERO` → 72,4 mm. Po wgraniu korekty wpisz do tabeli nowe odczyty. Przy nastawie `GRAB 52` zaobserwowano również możliwość wsunięcia obiektu 55,2 mm; nie jest to pomiar powtarzalności ani dokładności.
+*Wstępne odczyty zapisane przed korektą (do porównania, bez dostępnego protokołu źródłowego):* `GRAB 52` → 55 mm, `GRAB 57` → 60 mm, `GRAB 62` → 65 mm, `GRAB 67` → 70,04 mm, `GRAB 72` i `ZERO` → 72,4 mm. Po wgraniu korekty wpisz do tabeli nowe odczyty. Przy nastawie `GRAB 52` zapisano również możliwość wsunięcia obiektu 55,2 mm; nie jest to pomiar powtarzalności ani dokładności.
 
-*Przyrząd i rozdzielczość:* ........................................................\
+*Przyrząd pomiarowy:* suwmiarka.\
 *Data i warunki pomiaru:* ........................................................................
 
 == Test 2: Powtarzalność rozstawu
@@ -57,7 +57,7 @@ Dla każdej nastawy zapisać wszystkie 10 odczytów, średnią arytmetyczną, od
   [72], [], [], [], [],
 )
 
-*Przyrząd i rozdzielczość:* ........................................................\
+*Przyrząd pomiarowy:* suwmiarka.\
 *Kryterium akceptacji:* ........................................................................\
 *Data i warunki pomiaru:* ........................................................................
 
@@ -97,7 +97,7 @@ Ocenić utrzymanie kostki demonstracyjnej o nominalnym boku 58 mm podczas kontro
 
 == Test 5: Komunikacja szeregowa Bluetooth
 
-Sprawdzić, czy terminal przekazuje komendy do firmware i czy odpowiedzi są odbierane. Wysłać ustaloną sekwencję obejmującą `STATUS`, `GRAB 58` i `RELEASE`, powtórzyć ją uzgodnioną liczbę razy oraz zapisać brakujące i błędne odpowiedzi, rozłączenia i czasy odpowiedzi. Wynik opisać wraz z użytym modułem, portem i warunkami połączenia.
+Sprawdzić, czy terminal przekazuje komendy do firmware i czy odpowiedzi są odbierane przez moduł SPP-C. Wysłać ustaloną sekwencję obejmującą `STATUS`, `GRAB 58` i `RELEASE`, powtórzyć ją uzgodnioną liczbę razy oraz zapisać brakujące i błędne odpowiedzi, rozłączenia i czasy odpowiedzi. Wynik opisać wraz z portem i warunkami połączenia.
 
 === Protokół wyników
 
