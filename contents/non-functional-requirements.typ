@@ -7,8 +7,6 @@ Ten rozdział określa aspekty jakościowe wymagające oceny. Wymienione niżej 
 - Należy zmierzyć masę kompletnego chwytaka i sprawdzić ją względem ograniczeń konkretnej konfiguracji robota.
 - Należy sprawdzić elementy drukowane pod obciążeniem przewidzianym dla zadania i odnotować uszkodzenia lub trwałe odkształcenia.
 - Bezpieczeństwo stanowiska i ryzyko zakleszczenia należy ocenić przed próbami z operatorem; dokumentacja nie stanowi certyfikacji bezpieczeństwa.
-- Należy zmierzyć czas cyklu i porównać go z wymaganiami procesu, jeśli zostaną ustalone.
-- Porównanie kosztu z rozwiązaniami komercyjnymi wymaga wyceny konkretnego chwytaka oraz wykazu materiałów i robocizny dla prototypu.
 - Odtwarzalność projektu należy ocenić na podstawie dostępności modelu, firmware, programu i procedur montażu.
 
 == Metody weryfikacji

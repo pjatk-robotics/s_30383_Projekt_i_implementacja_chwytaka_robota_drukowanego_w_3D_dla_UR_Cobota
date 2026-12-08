@@ -2,7 +2,7 @@
 
 == Architektura
 
-Firmware w `arduino/arduino.ino` steruje serwomechanizmem i interpretuje tekstowe komendy zakończone znakiem nowej linii. Kod używa biblioteki `SoftwareSerial` do komunikacji szeregowej przez piny cyfrowe @ArduinoSoftwareSerial oraz dołącza `PWMServo.h` do sterowania serwomechanizmem. W tej wersji firmware przypisano komunikację do pinów 2 i 3, sygnał serwa do pinu 10, a diodę LED do pinu 13. Zgodnie z informacją autora stanowiska zastosowano mikrokontroler ATmega328P, przetwornicę LM2596, serwomechanizm MG-996R i moduł Bluetooth SPP-C (zamiennik HC-05/HC-06). Według przekazanych danych moduł obsługuje Bluetooth 3.0 BR oraz Bluetooth 4.0 BLE; repozytorium nie zawiera dokumentacji producenta potwierdzającej tę specyfikację. Nie podano również wersji biblioteki `PWMServo`, dlatego nie przypisano urządzeniom innych parametrów katalogowych.
+Firmware w `arduino/arduino.ino` steruje serwomechanizmem i interpretuje tekstowe komendy zakończone znakiem nowej linii. Kod używa biblioteki `SoftwareSerial` do komunikacji szeregowej przez piny cyfrowe @ArduinoSoftwareSerial oraz dołącza `PWMServo.h` do sterowania serwomechanizmem. W tej wersji firmware przypisano komunikację do pinów 2 i 3, sygnał serwa do pinu 10, a diodę LED do pinu 13. Zgodnie z informacją autora stanowiska zastosowano mikrokontroler ATmega328P o masie 7 g, przetwornicę LM2596 o masie 12 g, serwomechanizm MG-996R o masie 55 g i moduł Bluetooth SPP-C o masie 3 g. Masa wydrukowanego chwytaka wynosi 330 g, natomiast masa kompletnego układu z akumulatorami wynosi 420 g. Według przekazanych danych moduł obsługuje Bluetooth 3.0 BR oraz Bluetooth 4.0 BLE.
 
 == Konfiguracja i protokół
 
@@ -22,24 +22,20 @@ Każda komenda jest tekstem zakończonym `\n`. Dostępne komendy:
   columns: (auto, auto, 1fr),
   align: (left, left, left),
   [*Komenda*], [*Argument*], [*Działanie w kodzie*],
-  [`ZERO`], [brak], [Ustawia kąt 137°],
+  [`ZERO`], [brak], [Ustawia maksymalny kąt otwarcia 120° (odczyt: 72 mm)],
   [`GRAB`], [opcjonalna szerokość w mm], [Ustawia kąt wyliczony z podanej albo zapamiętanej szerokości],
   [`WIDTH`], [szerokość w mm], [Zapamiętuje szerokość; nie porusza serwem],
-  [`RELEASE`], [brak], [Zwiększa kąt o 20°, nie przekraczając 137°],
-  [`STATUS`], [brak], [Zwraca zapamiętany kąt, szerokość i programowy zakres kątów],
+  [`RELEASE`], [brak], [Zwiększa kąt o 40°, nie przekraczając 120°],
+  [`STATUS`], [brak], [Zwraca zapamiętany kąt i szerokość],
 )
 
-Komenda `GRAB` przyjmuje zadaną szerokość, a firmware odejmuje od niej empiryczną korektę 3 mm przed przeliczeniem nastawy serwa. Korekta wynika ze wstępnych pomiarów, w których dla nastaw 52--67 mm rozstaw był większy o około 3 mm. Następnie nastawa jest ograniczana do zakresu kalibracji mechanicznej 52--72 mm. Przy dolnym ograniczeniu korekta nie pozwala osiągnąć mniejszego rozstawu: w pomiarze przed korektą `GRAB 52` dawało 55 mm. Dokładność po zmianie oraz powtarzalność wymagają ponownego pomiaru; firmware nie mierzy rzeczywistego rozstawu. Zależność używana do przeliczenia skorygowanej nastawy na kąt ma postać:
+Komenda `GRAB` przyjmuje zadaną szerokość i interpoluje kąt serwa pomiędzy średnimi rozstawami z pięciu pomiarów: 52,00 mm → 45°, 57,42 mm → 66°, 62,92 mm → 86°, 67,04 mm → 101° oraz 71,94 mm → 120°. Kąty odpowiadają nastawom serwa dla komend 52, 57, 62, 67 i 72 mm. Firmware nie mierzy rzeczywistego rozstawu; w serii pomiarowej punkt `GRAB 57` miał rozstęp 1,0 mm, więc wymaga dodatkowej kontroli.
 
 $
-"nastawa_serwa" = "szerokość" - 3
+"kąt(szerokość)" = "interpolacja liniowa pomiędzy sąsiednimi punktami kalibracji"
 $
 
-$
-"kąt(nastawa_serwa)" = 70 + ("nastawa_serwa" - 52) times frac(137 - 70, 72 - 52)
-$
-
-Firmware zaokrągla wynik do całkowitej wartości kąta. Odpowiedź `GRAB` podaje zadaną szerokość i skorygowaną nastawę serwa (`servo_gap`), a nie pomiar rzeczywistego rozstawu. Dokładność nastaw pośrednich po korekcie, powtarzalność, siłę chwytu i utrzymanie detalu należy ocenić w próbach.
+Firmware zaokrągla wynik do całkowitej wartości kąta i ogranicza go do zakresu 45°--120°. Odpowiedź `GRAB` podaje zadaną szerokość i kąt serwa, a nie pomiar rzeczywistego rozstawu. Dokładność nastaw pośrednich, powtarzalność, siłę chwytu i utrzymanie detalu należy ocenić w próbach.
 
 == Ograniczenia i sygnalizacja
 

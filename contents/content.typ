@@ -1,10 +1,10 @@
 = Implementacja i wyniki
 
-W tym rozdziale przedstawiono widoki modelu CAD oraz implementację oprogramowania stanowiska. Repozytorium nie zawiera natywnego pliku CAD ani zapisu parametrów i przebiegu druku, dlatego nie opisano procesu wykonania prototypu.
+W tym rozdziale przedstawiono model CAD, widoki konstrukcji oraz implementację oprogramowania stanowiska. Kompletny model chwytaka z komponentami zapisano w pliku `contents/assets/Chwytak.f3d`.
 
 == Model mechaniczny chwytaka
 
-Model CAD przedstawia chwytak dwupalcowy, jego bazę oraz palce. Poniższe ilustracje dokumentują geometrię modelu w widokach zespołu i poszczególnych części. Nie zastępują rysunków wykonawczych, obliczeń wytrzymałościowych ani pomiarów wykonanego prototypu.
+Model CAD przedstawia chwytak dwupalcowy, jego bazę oraz palce. Wysokość chwytaka bez palców wynosi 80 mm, szerokość po jednej stronie 85 mm, a po szerszej stronie 127 mm. Wysokość całego zespołu wraz z palcami wynosi 147,8 mm. Poniższe ilustracje dokumentują geometrię modelu i rozmieszczenie elementów; zdjęcia nie zawierają oznaczeń wymiarowych.
 #figure(
   caption: [Widok ogólny modelu chwytaka -- ujęcie 1 (całość zespołu).]
 )[
