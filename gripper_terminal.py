@@ -5,8 +5,8 @@ import time
 import sys
 
 BAUD = 9600
-MIN_WIDTH = 52.0
-MAX_WIDTH = 72.0
+MIN_WIDTH = 50.0
+MAX_WIDTH = 80.0
 PORT_HINTS = ["JDY", "SPP", "Bluetooth", "bluetooth"]
 
 running = True
@@ -67,8 +67,8 @@ def validate_command(cmd):
 def main():
     global running
 
-    #port = 'COM4'
-    port = find_port()
+    port = 'COM5'
+    #port = find_port()
     if not port:
         print("Nie znaleziono portu Bluetooth.")
         print("Dostępne porty:")

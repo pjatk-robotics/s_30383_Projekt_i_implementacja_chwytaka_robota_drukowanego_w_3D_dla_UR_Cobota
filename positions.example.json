@@ -1,0 +1,18 @@
+{
+  "pickup_base": {
+    "x": null,
+    "y": null,
+    "z": null,
+    "rx": null,
+    "ry": null,
+    "rz": null
+  },
+  "dropoff_base": {
+    "x": null,
+    "y": null,
+    "z": null,
+    "rx": null,
+    "ry": null,
+    "rz": null
+  }
+}

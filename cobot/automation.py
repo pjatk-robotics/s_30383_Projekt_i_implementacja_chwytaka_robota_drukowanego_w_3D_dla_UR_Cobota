@@ -1,8 +1,15 @@
 import json
 import math
+import time
 from pathlib import Path
 
 from .ur import Pose
+
+GRIPPER_SETTLE_TIME = 1.0
+POSITION_REACHED_TOLERANCE = 0.01
+ORIENTATION_REACHED_TOLERANCE = 0.05
+ARRIVAL_TIMEOUT = 5.0
+ARRIVAL_POLL_INTERVAL = 0.2
 
 
 class PositionStore:
@@ -14,11 +21,21 @@ class PositionStore:
             return {}
         with self.path.open("r", encoding="utf-8") as file:
             data = json.load(file)
-        return {
-            name: Pose(**pose)
-            for name, pose in data.items()
-            if name in ("pickup_base", "dropoff_base")
-        }
+        positions = {}
+        for name, pose_data in data.items():
+            if name not in ("pickup_base", "dropoff_base"):
+                continue
+            pose = Pose(**pose_data)
+            distance_from_base = math.sqrt(
+                pose.x ** 2 + pose.y ** 2 + pose.z ** 2
+            )
+            if distance_from_base > 2.0:
+                raise ValueError(
+                    f"Pozycja {name} jest dalej niż 2 m od podstawy robota. "
+                    "Sprawdź, czy współrzędne XYZ podano w metrach."
+                )
+            positions[name] = pose
+        return positions
 
     def save(self, name, pose):
         positions = {}
@@ -92,6 +109,11 @@ class TowerBuilder:
     def run(self):
         pickup = self.positions["pickup_base"]
         dropoff = self.positions["dropoff_base"]
+        current_pose = self.robot.get_actual_tcp_pose()
+        self._last_x = current_pose.x
+        self._last_y = current_pose.y
+        self._last_z = current_pose.z
+
         for index in range(self.block_count):
             self._check_stop()
             pickup_target = self._offset(
@@ -116,35 +138,127 @@ class TowerBuilder:
 
             self._move(pickup_approach)
             self.gripper.release()
+            self._wait_for_gripper()
             self._move(pickup_target)
             self.gripper.grab(self.grip_width)
+            self._wait_for_gripper()
             self._move(pickup_approach)
             self._move(place_approach)
             self._move(place_target)
             self.gripper.release()
+            self._wait_for_gripper()
             self._move(place_approach)
+
+    def _wait_for_gripper(self):
+        if self.stop_event.wait(GRIPPER_SETTLE_TIME):
+            raise InterruptedError("Automatyzacja zatrzymana.")
 
     def _move(self, pose):
         self._check_stop()
+        linear_distance = math.sqrt(
+            (pose.x - self._last_x) ** 2
+            + (pose.y - self._last_y) ** 2
+            + (pose.z - self._last_z) ** 2
+        )
         self.robot.movel(
             pose,
             acceleration=self.acceleration,
             velocity=self.velocity,
         )
-        distance = math.sqrt(
-            (pose.x - getattr(self, "_last_x", pose.x)) ** 2
-            + (pose.y - getattr(self, "_last_y", pose.y)) ** 2
-            + (pose.z - getattr(self, "_last_z", pose.z)) ** 2
-        )
         self._last_x, self._last_y, self._last_z = pose.x, pose.y, pose.z
-        if self.stop_event.wait(max(0.25, distance / self.velocity + 0.25)):
+        duration = max(0.1, linear_distance / self.velocity)
+        if self.stop_event.wait(duration):
             self.robot.stop_linear()
             raise InterruptedError("Automatyzacja zatrzymana.")
+
+        deadline = time.monotonic() + ARRIVAL_TIMEOUT
+        while True:
+            actual_pose = self.robot.get_actual_tcp_pose()
+            if self.stop_event.is_set():
+                self.robot.stop_linear()
+                raise InterruptedError("Automatyzacja zatrzymana.")
+            if self._is_pose_reached(actual_pose, pose):
+                return
+
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                self.robot.stop_linear()
+                raise RuntimeError(
+                    "Robot nie osiągnął punktu ruchu w "
+                    f"{ARRIVAL_TIMEOUT:g} s. "
+                    f"Cel XYZ=({pose.x:.4f}, {pose.y:.4f}, {pose.z:.4f}) m; "
+                    f"odczyt XYZ=({actual_pose.x:.4f}, "
+                    f"{actual_pose.y:.4f}, {actual_pose.z:.4f}) m."
+                )
+            if self.stop_event.wait(min(ARRIVAL_POLL_INTERVAL, remaining)):
+                self.robot.stop_linear()
+                raise InterruptedError("Automatyzacja zatrzymana.")
 
     def _check_stop(self):
         if self.stop_event.is_set():
             self.robot.stop_linear()
             raise InterruptedError("Automatyzacja zatrzymana.")
+
+    @staticmethod
+    def _is_pose_reached(actual_pose, target_pose):
+        linear_error = math.sqrt(
+            (actual_pose.x - target_pose.x) ** 2
+            + (actual_pose.y - target_pose.y) ** 2
+            + (actual_pose.z - target_pose.z) ** 2
+        )
+        return (
+            linear_error <= POSITION_REACHED_TOLERANCE
+            and TowerBuilder._orientation_distance(
+                actual_pose, target_pose
+            ) <= ORIENTATION_REACHED_TOLERANCE
+        )
+
+    @staticmethod
+    def _orientation_distance(first, second):
+        """Return the shortest angle between two rotation-vector poses."""
+
+        def quaternion(pose):
+            angle = math.sqrt(pose.rx ** 2 + pose.ry ** 2 + pose.rz ** 2)
+            if angle < 1e-12:
+                return 1.0, 0.0, 0.0, 0.0
+            scale = math.sin(angle / 2.0) / angle
+            return (
+                math.cos(angle / 2.0),
+                pose.rx * scale,
+                pose.ry * scale,
+                pose.rz * scale,
+            )
+
+        first_w, first_x, first_y, first_z = quaternion(first)
+        second_w, second_x, second_y, second_z = quaternion(second)
+        relative_w = (
+            first_w * second_w
+            + first_x * second_x
+            + first_y * second_y
+            + first_z * second_z
+        )
+        relative_x = (
+            first_w * second_x
+            - second_w * first_x
+            - first_y * second_z
+            + first_z * second_y
+        )
+        relative_y = (
+            first_w * second_y
+            - second_w * first_y
+            - first_z * second_x
+            + first_x * second_z
+        )
+        relative_z = (
+            first_w * second_z
+            - second_w * first_z
+            - first_x * second_y
+            + first_y * second_x
+        )
+        vector_length = math.sqrt(
+            relative_x ** 2 + relative_y ** 2 + relative_z ** 2
+        )
+        return 2.0 * math.atan2(vector_length, abs(relative_w))
 
     @staticmethod
     def _offset(pose, x=0.0, y=0.0, z=0.0):

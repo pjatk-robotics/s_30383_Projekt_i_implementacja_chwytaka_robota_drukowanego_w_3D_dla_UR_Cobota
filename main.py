@@ -15,7 +15,7 @@ from cobot import CobotConfig, PositionStore, TowerBuilder, URRobot
 
 ROBOT_CONFIG = CobotConfig(
     model="UR7e",
-    ip="10.20.3.139",
+    ip="10.20.3.22",
     script_port=30002,
     rtde_port=30004,
     timeout=3.0,
@@ -30,7 +30,7 @@ BLOCK_COUNT = 3
 APPROACH_HEIGHT = 0.10
 AUTO_VELOCITY = 0.05
 AUTO_ACCELERATION = 0.20
-GRIPPER_WIDTH = 56.0
+GRIPPER_WIDTH = 52.0
 GRIPPER_WIDTH_STEP = 1.0
 PICKUP_AXIS = "x"  # x, y albo z; kierunek układu bazowego robota
 PICKUP_DIRECTION = 1  # 1 albo -1; używane z PICKUP_AXIS
@@ -202,6 +202,7 @@ def print_help(block_count, pickup_axis, pickup_direction):
 STEROWANIE UR7e I CHWYTAKIEM
 ============================================================
 W/S A/D Q/E R/F T/G Y/H  ręczne sterowanie stawami
+Przytrzymaj SPACE          tryb Freedrive; puść, aby go zakończyć
 J                         GRAB z aktualną szerokością
 K                         RELEASE
 L                         ZERO
@@ -209,7 +210,7 @@ U/I                       zmiana szerokości
 P                         zapisz pozycję chwytu pierwszej kostki
 O                         zapisz pozycję odłożenia pierwszej kostki
 1                         demonstracja wieży z {block_count} kostek 58 mm
-SPACE                     zatrzymaj automatyzację
+SPACE                     zatrzymaj automatyzację, jeśli jest uruchomiona
 ESC                       zatrzymaj robota i wyjdź
 
 Punkt pobierania: kolejne kostki co 58 mm w osi {pickup_axis.upper()},
@@ -230,6 +231,7 @@ def main(
     position_store = PositionStore(POSITIONS_PATH)
     stop_event = Event()
     automation_running = Event()
+    freedrive_active = Event()
     automation_thread = None
     robot = URRobot(ROBOT_CONFIG)
     gripper = GripperTerminal()
@@ -299,7 +301,14 @@ def main(
             stop_automation()
             return False
         if key == keyboard.Key.space:
-            stop_automation()
+            if automation_running.is_set():
+                stop_automation()
+                return
+            if not freedrive_active.is_set():
+                controller.set_enabled(False)
+                robot.freedrive_mode()
+                freedrive_active.set()
+                print("[COBOT] Freedrive włączony. Puść SPACE, aby zakończyć.")
             return
         try:
             char = key.char.lower()
@@ -344,6 +353,15 @@ def main(
             print(f"[BŁĄD] {error}")
 
     def on_release(key):
+        if key == keyboard.Key.space and freedrive_active.is_set():
+            try:
+                robot.end_freedrive_mode()
+            except Exception as error:
+                print(f"[COBOT] Nie można zakończyć Freedrive: {error}")
+                return
+            freedrive_active.clear()
+            controller.set_enabled(True)
+            print("[COBOT] Freedrive zakończony.")
         controller.release(key)
 
     try:
@@ -365,6 +383,13 @@ def main(
         stop_automation()
         if automation_thread and automation_thread.is_alive():
             automation_thread.join(timeout=2)
+        if freedrive_active.is_set():
+            try:
+                robot.end_freedrive_mode()
+            except Exception as error:
+                print(f"[COBOT] Nie można zakończyć Freedrive: {error}")
+            else:
+                freedrive_active.clear()
         controller.stop()
         gripper.close()
         robot.disconnect()

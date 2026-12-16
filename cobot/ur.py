@@ -252,7 +252,7 @@ class URRobot:
 
                 while True:
                     packet_type, payload = self._read_rtde_packet(rtde)
-                    if packet_type == b"D":
+                    if packet_type == b"U":
                         if not payload or payload[0] != recipe_id:
                             continue
                         values = struct.unpack(">6d", payload[1:49])
@@ -274,7 +274,7 @@ class URRobot:
     def _rtde_request_protocol_v2(self, rtde):
         rtde.sendall(self._rtde_packet(b"\x56", b"\x00\x02"))
         packet_type, payload = self._read_rtde_packet(rtde)
-        if packet_type != b"V" or payload != b"\x00\x02":
+        if packet_type != b"V" or payload != b"\x01":
             raise CobotConnectionError(
                 "Robot nie potwierdził protokołu RTDE v2."
             )
@@ -283,7 +283,7 @@ class URRobot:
         payload = struct.pack(">d", 10.0) + b"actual_TCP_pose"
         rtde.sendall(self._rtde_packet(b"\x4F", payload))
         packet_type, response = self._read_rtde_packet(rtde)
-        if packet_type != b"T" or len(response) < 2:
+        if packet_type != b"O" or len(response) < 2:
             raise CobotConnectionError(
                 "Robot nie zaakceptował wyjścia actual_TCP_pose RTDE."
             )
@@ -295,8 +295,8 @@ class URRobot:
 
     def _rtde_start(self, rtde):
         rtde.sendall(self._rtde_packet(b"\x53"))
-        packet_type, _ = self._read_rtde_packet(rtde)
-        if packet_type != b"S":
+        packet_type, payload = self._read_rtde_packet(rtde)
+        if packet_type != b"S" or payload != b"\x01":
             raise CobotConnectionError(
                 "Robot nie uruchomił strumienia danych RTDE."
             )
@@ -446,6 +446,16 @@ class URRobot:
             f"a={acceleration}, "
             f"t={duration})"
         )
+
+    def freedrive_mode(self):
+        """Włącza ręczne prowadzenie robota."""
+
+        self.send_program("freedrive_mode()")
+
+    def end_freedrive_mode(self):
+        """Kończy ręczne prowadzenie robota."""
+
+        self.send_program("end_freedrive_mode()")
 
     def stop_linear(self):
         """
