@@ -8,19 +8,17 @@ const int servoPin = 10;
 const int pinLeda = 13;
 
 // Zakres pracy serwa
-const int KAT_ZAMKNIETY = 70;
-const int KAT_OTWARTY   = 137;
+const int KAT_ZAMKNIETY = 45;
+const int KAT_OTWARTY   = 120;
 
-// Kalibracja mechaniczna
-const float ROZSTAW_PRZY_70  = 52.0;  // mm
-const float ROZSTAW_PRZY_137 = 72.0;  // mm
-
-// Korekta empiryczna: zadana szerokość była zawyżona o ok. 3 mm.
-const float KOREKTA_ROZSTAWU = -3.0;
+// Srednie rozstawy z 5 pomiarow (mm) i odpowiadajace im katy serwa.
+const float ZMIERZONE_SZEROKOSCI[] = {52.0, 57.42, 62.92, 67.04, 71.94};
+const int KATY_DLA_SZEROKOSCI[] = {45, 66, 86, 101, 120};
+const int LICZBA_PUNKTOW_KALIBRACJI = 5;
 
 // Po włączeniu chwytak ma rozpocząć od pozycji maksymalnie zamkniętej.
 int aktualnyKat = KAT_ZAMKNIETY;
-float szerokoscPrzedmiotu = 63.0;
+float szerokoscPrzedmiotu = 52.0;
 
 void wyslijWiadomosc(String tekst) {
   Serial.println(tekst);
@@ -62,28 +60,35 @@ void ustawKat(int nowyKat) {
 }
 
 int szerokoscNaKat(float szerokoscMm) {
-  if (szerokoscMm < ROZSTAW_PRZY_70) szerokoscMm = ROZSTAW_PRZY_70;
-  if (szerokoscMm > ROZSTAW_PRZY_137) szerokoscMm = ROZSTAW_PRZY_137;
+  if (szerokoscMm <= ZMIERZONE_SZEROKOSCI[0]) {
+    return KATY_DLA_SZEROKOSCI[0];
+  }
 
-  float zakresRozstawu = ROZSTAW_PRZY_137 - ROZSTAW_PRZY_70;
-  float zakresKata = KAT_OTWARTY - KAT_ZAMKNIETY;
+  int ostatniPunkt = LICZBA_PUNKTOW_KALIBRACJI - 1;
+  if (szerokoscMm >= ZMIERZONE_SZEROKOSCI[ostatniPunkt]) {
+    return KATY_DLA_SZEROKOSCI[ostatniPunkt];
+  }
 
-  float wspolczynnik = (szerokoscMm - ROZSTAW_PRZY_70) / zakresRozstawu;
-  int kat = KAT_ZAMKNIETY + round(wspolczynnik * zakresKata);
+  for (int i = 1; i < LICZBA_PUNKTOW_KALIBRACJI; i++) {
+    if (szerokoscMm <= ZMIERZONE_SZEROKOSCI[i]) {
+      float udzial = (szerokoscMm - ZMIERZONE_SZEROKOSCI[i - 1]) /
+                     (ZMIERZONE_SZEROKOSCI[i] - ZMIERZONE_SZEROKOSCI[i - 1]);
+      float kat = KATY_DLA_SZEROKOSCI[i - 1] +
+                  udzial * (KATY_DLA_SZEROKOSCI[i] - KATY_DLA_SZEROKOSCI[i - 1]);
+      return round(kat);
+    }
+  }
 
-  if (kat > KAT_OTWARTY) kat = KAT_OTWARTY;
-  if (kat < KAT_ZAMKNIETY) kat = KAT_ZAMKNIETY;
-
-  return kat;
+  return KATY_DLA_SZEROKOSCI[ostatniPunkt];
 }
 
 void zero() {
   ustawKat(KAT_OTWARTY);
-  wyslijWiadomosc("OK ZERO -> 137");
+  wyslijWiadomosc("OK ZERO -> 72 mm");
 }
 
 void releaseObject() {
-  int nowyKat = aktualnyKat + 20;
+  int nowyKat = aktualnyKat + 40;
   if (nowyKat > KAT_OTWARTY) nowyKat = KAT_OTWARTY;
 
   ustawKat(nowyKat);
@@ -98,23 +103,16 @@ void setWidth(float szerokoscMm) {
 void grab(float szerokoscMm) {
   szerokoscPrzedmiotu = szerokoscMm;
 
-  float docelowyRozstaw = szerokoscPrzedmiotu + KOREKTA_ROZSTAWU;
-
-  if (docelowyRozstaw < ROZSTAW_PRZY_70) docelowyRozstaw = ROZSTAW_PRZY_70;
-  if (docelowyRozstaw > ROZSTAW_PRZY_137) docelowyRozstaw = ROZSTAW_PRZY_137;
-
-  int docelowyKat = szerokoscNaKat(docelowyRozstaw);
+  int docelowyKat = szerokoscNaKat(szerokoscPrzedmiotu);
   ustawKat(docelowyKat);
 
   wyslijWiadomosc("OK GRAB target=" + String(szerokoscPrzedmiotu, 1) +
-                  " servo_gap=" + String(docelowyRozstaw, 1) +
                   " angle=" + String(aktualnyKat));
 }
 
 void status() {
   wyslijWiadomosc("STATUS angle=" + String(aktualnyKat) +
-                  " width=" + String(szerokoscPrzedmiotu, 1) +
-                  " servo_range=70-137");
+                  " width=" + String(szerokoscPrzedmiotu, 1));
 }
 
 float pobierzLiczbeZKomendy(String komenda) {
@@ -174,7 +172,8 @@ void setup() {
   digitalWrite(pinLeda, LOW);
 
   chwytakServo.attach(servoPin);
-  chwytakServo.write(aktualnyKat);
+  aktualnyKat = KAT_ZAMKNIETY;
+  chwytakServo.write(KAT_ZAMKNIETY);
 
   wyslijWiadomosc("POWER ON");
   wyslijWiadomosc("READY");

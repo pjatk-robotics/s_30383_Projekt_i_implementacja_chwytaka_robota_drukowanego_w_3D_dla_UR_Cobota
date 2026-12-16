@@ -6,7 +6,7 @@ Program `main.py` koordynuje sterowanie robotem i chwytakiem. Sterowanie ręczne
 
 Warstwa `cobot/ur.py` wysyła polecenia ruchu robota i odczytuje pozycję TCP. Pozycje zapisane klawiszami `P` i `O` są przechowywane w `positions.json`.
 
-W konfiguracji programu wpisano model `UR7e`, ale repozytorium nie potwierdza modelu fizycznie użytego robota ani wersji PolyScope. Z tego powodu praca nie podaje parametrów obciążenia narzędzia ani ustawień TCP jako zweryfikowanych danych stanowiska.
+W konfiguracji programu wpisano model `UR7e`, ale jest możliwość ustawienia innych modeli UR.
 
 == Sterowanie z klawiatury
 
@@ -17,7 +17,7 @@ W konfiguracji programu wpisano model `UR7e`, ale repozytorium nie potwierdza mo
  [`W` / `S`, `A` / `D`, `Q` / `E`, `R` / `F`, `T` / `G`, `Y` / `H`], [Ręczne sterowanie sześcioma stawami robota],
  [`J`], [Wysłanie `GRAB` z aktualną szerokością],
  [`K`], [Wysłanie `RELEASE`],
- [`L`], [Wysłanie `ZERO` (kąt 137°)],
+ [`L`], [Wysłanie `ZERO` (maksymalny kąt otwarcia 120°, odczyt 72 mm)],
  [`U` / `I`], [Zmniejszenie / zwiększenie zadanej szerokości chwytu],
  [`P`], [Zapis aktualnej pozycji TCP jako bazowej pozycji pobrania],
  [`O`], [Zapis aktualnej pozycji TCP jako bazowej pozycji odłożenia],
@@ -32,7 +32,7 @@ W ręcznym scenariuszu operator pobiera pojedynczą kostkę, przenosi ją steruj
 
 Kostki o nominalnym boku 58 mm są detalami demonstracyjnymi, a nie jedynym przedmiotem przeznaczonym do chwytania. W konfiguracji programu wymiar 58 mm zapisano jako 0,058 m. W demonstracyjnej sekwencji kolejne pozycje pobrania są przesuwane wzdłuż skonfigurowanej osi i kierunku o wielokrotność tej wartości. Pozycje odkładania są przesuwane w osi Z o 0 m, 0,058 m i 0,116 m; nominalna wysokość trzech warstw wynosi 0,174 m.
 
-Wyliczenie pozycji nie wykorzystuje czujnika kostki ani stosu. Zakłada nominalny wymiar kostki, poprawnie zapisane pozycje TCP i brak przesunięcia wcześniej odłożonych elementów. Są to założenia sekwencji, a nie potwierdzone parametry rzeczywistego stanowiska.
+Wyliczenie pozycji zakłada nominalny wymiar kostki, poprawnie zapisane pozycje TCP i brak przesunięcia wcześniej odłożonych elementów. Są to założenia sekwencji, a nie potwierdzone parametry rzeczywistego stanowiska.
 
 == Ograniczenia trybu automatycznego
 
