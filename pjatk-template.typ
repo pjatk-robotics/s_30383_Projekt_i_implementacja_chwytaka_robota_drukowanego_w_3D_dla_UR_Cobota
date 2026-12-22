@@ -10,9 +10,9 @@
     "abstract": ("pl": "Streszczenie", "en": "Abstract"),
     "keywords": ("pl": "Słowa kluczowe", "en": "Keywords"),
     "toc-title": ("pl": "Spis treści", "en": "Table of Contents"),
-    "list-of-listings": ("pl": "Spis Listingów", "en": "List of Listings"),
+    "list-of-listings": ("pl": "Spis listingów", "en": "List of Listings"),
     "list-of-figures": ("pl": "Spis rysunków", "en": "List of Figures"),
-    "list-of-tables": ("pl": "Spis Tabel", "en": "List of Tables"),
+    "list-of-tables": ("pl": "Spis tabel", "en": "List of Tables"),
 )
 
 #let aiStatementStrings = (
@@ -76,6 +76,7 @@
     title,
     supervisor,
     reviewer,
+    thesis-date,
 ) = {
        set page(margin: margin)
        image(commonPhrases.at("logo").at(language))
@@ -110,8 +111,8 @@
                    #align(left)[
                        #commonPhrases.at("supervision-text").at(thesis-type).at(language)
                        #v(1em)
-                       #strong(supervisor)\
-                       #reviewer
+                       #strong(supervisor)
+                       #if reviewer != "" [\ #reviewer]
                    ]
                ]
            ]
@@ -119,14 +120,19 @@
            #v(1fr)
 
            #commonPhrases.at("city").at(language),
-           #icu.fmt(datetime.today(), date-fields: "YM", locale: language, length: "long")
+           #icu.fmt(thesis-date, date-fields: "YM", locale: language, length: "long")
        ]
     }
+
+#let paragraph-indent = (amount: 1.5em, all: true)
 
 #let abstractAndKeywords(language, abstract, keywords) = {
     align(center, strong(text(size: 1.5em, [#commonPhrases.at("abstract").at(language)])))
 
-    abstract
+    {
+        set par(first-line-indent: paragraph-indent)
+        abstract
+    }
 
     v(1em)
     align(center, strong(text(size: 1.5em, [#commonPhrases.at("keywords").at(language)])))
@@ -195,6 +201,7 @@
     keywords: placeholder-keywords,
     keywords-en: placeholder-keywords,
     for-printing: false,
+    thesis-date: datetime.today(),
     faculty-pl: "Wydział Informatyki",
     department-pl: "Nazwa katedry",
     specialization-pl: "Nazwa specjalizacji",
@@ -277,12 +284,17 @@
     show heading: set text(hyphenate: false)
     show heading.where(level: 1): it => { pagebreak(weak: true, to: "odd"); it }
 
+    show figure.where(kind: image): set figure.caption(position: top)
     show figure.where(kind: raw): set figure.caption(position: top)
-    show figure.where(kind: raw): set block(breakable: true)
+    show figure.where(kind: raw): set block(breakable: false)
     show figure.where(kind: table): set figure.caption(position: top)
-    show figure.where(kind: table): set block(breakable: true)
+    show figure.where(kind: table): set block(breakable: false)
     show figure.where(kind: table): set par(justify: false)
     show figure.caption: set block(sticky: true)
+    show figure.caption: set par(justify: false)
+    show figure.caption.where(kind: image): cap => context [
+        #strong[#cap.supplement~#cap.counter.display(cap.numbering):] #cap.body
+    ]
 
     set math.equation(numbering: "(1)")
 
@@ -299,6 +311,7 @@
             title-pl,
             supervisor-pl,
             reviewer-pl,
+            thesis-date,
         )
     ]
     pagebreak()
@@ -316,6 +329,7 @@
             title-en,
             supervisor,
             reviewer,
+            thesis-date,
         )
     ]
     pagebreak()
@@ -376,23 +390,14 @@
     }
 
     pagebreak()
-    context {
-        let stmtLang = "pl"
-        let fieldValue = field-of-study-pl
-        let dateLocale = "pl"
-        let placeDate = [#commonPhrases.at("city").at(stmtLang), #icu.fmt(datetime.today(), date-fields: "YMD", locale: dateLocale, length: "long") r.]
-
-        for (i, author) in authors.enumerate() {
-            if i > 0 { pagebreak() }
-            let parts = author.split("---")
-            let name = parts.at(0).trim()
-            let album = if parts.len() > 1 { parts.at(1).trim() } else { "" }
-            aiStatement(stmtLang, name, album, fieldValue, placeDate)
-        }
+    {
+        set par(first-line-indent: paragraph-indent)
+        set text(costs: (runt: 1000%))
+        show heading: set par(first-line-indent: 0pt)
+        show figure: set par(first-line-indent: 0pt)
+        show raw.where(block: true): set par(first-line-indent: 0pt)
+        body
     }
-
-    pagebreak()
-    body
 
     bibliography(
         "references.bib",

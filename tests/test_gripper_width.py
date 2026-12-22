@@ -1,6 +1,6 @@
 import unittest
 
-from main import GRIPPER_MAX_WIDTH, GRIPPER_MIN_WIDTH, GripperTerminal
+from cobot.gripper import GRIPPER_MAX_WIDTH, GRIPPER_MIN_WIDTH, GripperTerminal
 
 
 class GripperWidthTests(unittest.TestCase):
